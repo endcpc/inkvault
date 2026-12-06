@@ -9,7 +9,7 @@
   // at build time (do not set it here). SPA fallback + Worker-first API routes.
   "assets": {
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/dav", "/dav/*", "/s/*", "/oauth/*", "/mcp", "/mcp/*", "/sync/*", "/.well-known/*"]
+    "run_worker_first": ["/api/*", "/dav", "/dav/*", "/s/*", "/d/*", "/oauth/*", "/mcp", "/mcp/*", "/sync/*", "/.well-known/*"]
   },
 
   // Login: ADMIN_USERNAME and ADMIN_PASSWORD are BOTH secrets with no defaults (login is refused until

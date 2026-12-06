@@ -39,7 +39,22 @@ export const driveApi = {
   move: (from: string, to: string) => post<{ ok: boolean }>("/api/drive/move", { from, to }),
   copy: (from: string, to: string) => post<{ ok: boolean }>("/api/drive/copy", { from, to }),
   downloadUrl: (path: string) => `/api/drive/download?path=${encodeURIComponent(path)}`,
+  getShare: (path: string) => apiRequest<{ share: FileShare | null }>(`/api/drive/share?path=${encodeURIComponent(path)}`),
+  share: (path: string, opts: { passphrase?: string; expires_in_days?: number | null }) =>
+    post<{ share: FileShare }>("/api/drive/share", { path, ...opts }),
+  unshare: (path: string) => post<{ ok: boolean }>("/api/drive/unshare", { path }),
 };
+
+/** A public link to one drive file (/d/<slug>). */
+export interface FileShare {
+  id: string;
+  slug: string;
+  url: string;
+  has_passphrase: boolean;
+  expires_at: number | null;
+  download_count: number;
+  created_at: number;
+}
 
 export function joinPath(parent: string, name: string): string {
   return parent === "/" ? `/${name}` : `${parent}/${name}`;

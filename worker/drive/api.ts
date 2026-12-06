@@ -17,6 +17,7 @@
  *   POST /delete     {path, force?}  (423 referenced_by_notes unless force)
  *   POST /move       {from,to, force?}
  *   POST /copy       {from,to}
+ *   GET|POST /share, POST /unshare, GET /shares  → public file links /d/<slug> (share.ts)
  *
  * Auth: web session cookie, or HTTP Basic with ADMIN_USERNAME / ADMIN_PASSWORD.
  */
@@ -26,6 +27,7 @@ import { requireAuthOrBasic } from "../auth";
 import * as store from "./store";
 import { serveNode } from "./http";
 import { DRIVE_FILE_PREFIX, notesReferencing } from "./refs";
+import { mountShareRoutes } from "./share";
 
 export const ATTACH_DIR = "/筆記附件";
 
@@ -33,6 +35,7 @@ type DriveEnv = Env & { DRIVE_MAX_FILE_MB?: string };
 
 export const driveRoutes = new Hono<AppEnv>();
 driveRoutes.use("*", requireAuthOrBasic);
+mountShareRoutes(driveRoutes); // GET/POST /share, POST /unshare, GET /shares (see share.ts)
 
 driveRoutes.onError((err, c) => {
   if (err instanceof store.StoreError) return c.json({ error: err.code, detail: err.message }, err.status as 400);

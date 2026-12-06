@@ -35,7 +35,7 @@ const shareCookieName = (slug: string) => `iv_share_${slug}`;
 async function shareProof(slug: string, passphraseHash: string): Promise<string> {
   return sha256Hex(`share-proof:${slug}:${passphraseHash}`);
 }
-function readCookie(header: string | undefined, name: string): string | null {
+export function readCookie(header: string | undefined, name: string): string | null {
   for (const part of (header ?? "").split(/;\s*/)) {
     const i = part.indexOf("=");
     if (i > 0 && part.slice(0, i) === name) return part.slice(i + 1);
@@ -46,11 +46,11 @@ function renderShareContent(content: string, slug: string): string {
   return shareMd.render(rewriteDriveLinks(content, slug));
 }
 
-function escapeHtml(s: string): string {
+export function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-function renderSharePage(title: string, bodyHtml: string): string {
+export function renderSharePage(title: string, bodyHtml: string): string {
   return `<!doctype html>
 <html lang="zh-TW">
 <head>

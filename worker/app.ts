@@ -12,6 +12,7 @@ import { apiKeysRoutes } from "./api-keys";
 import { oauthRoutes, oauthAuthorizeRoutes, oauthTokenRoutes } from "./oauth";
 import { mcpRoutes } from "./mcp";
 import { sharesRoutes, publicShareRoutes } from "./shares";
+import { publicFileShareRoutes } from "./drive/share";
 import { exportRoutes } from "./export";
 import { tagRoutes } from "./tag-routes";
 import { backupRoutes, runScheduledBackups } from "./backups";
@@ -39,7 +40,7 @@ app.use("*", async (c, next) => {
   } else if (path.startsWith("/api/") || path.startsWith("/oauth") || path.startsWith("/mcp")) {
     c.header("Cache-Control", "no-store"); // authenticated data must never sit in shared/browser caches
   }
-  if (path.startsWith("/s/")) c.header("X-Robots-Tag", "noindex, nofollow");
+  if (path.startsWith("/s/") || path.startsWith("/d/")) c.header("X-Robots-Tag", "noindex, nofollow");
 });
 
 // MCP / OAuth / API-key routes are off unless ENABLE_MCP_OAUTH=true (they only serve external tools).
@@ -82,6 +83,7 @@ app.route("/api/bots", botRoutes);
 
 // Public share routes (no auth).
 app.route("/s", publicShareRoutes);
+app.route("/d", publicFileShareRoutes); // public links to single drive files
 
 // Graph endpoint (requires auth).
 app.get("/api/graph", async (c) => {

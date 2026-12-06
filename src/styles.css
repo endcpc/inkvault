@@ -3044,6 +3044,36 @@ textarea {
 .drive-toolbar {
   gap: 8px;
 }
+.drive-share {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.drive-share h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  margin: 0;
+}
+.drive-share-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.drive-share-url,
+.drive-share-pass {
+  flex: 1;
+  min-width: 160px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 13px;
+}
 .drive-up-btn:disabled {
   opacity: 0.35;
   cursor: default;

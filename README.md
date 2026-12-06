@@ -21,6 +21,7 @@ CodeMirror 6 編輯器、雙欄／分割預覽、大綱、專注與打字機模�
 - 拖放上傳、多檔上傳、**分塊上傳**（每塊 4 MiB、顯示進度、自動重試），單檔上限預設 50 MB（`DRIVE_MAX_FILE_MB`）。
 - 資料夾、重新命名、移動、複製、刪除；格狀／清單檢視；圖片、影片、音訊、文字檔預覽。
 - 下載採串流輸出並支援 HTTP Range（影片可拖曳進度），不會把整個檔案載入記憶體。
+- **分享檔案**：在檔案詳情按「建立連結」得到公開網址 `/d/<代碼>`；**密碼與到期日都是選填**（可都不設）。瀏覽器開啟會看到檔名、預覽（圖片／影片／音訊）與下載鈕，其他程式直接拿到檔案；改名或移動不影響連結，「停止分享」或刪檔後連結即失效；只會公開這一個檔案。密碼輸入錯誤與登入共用每 IP 鎖定。
 - **WebDAV 伺服器** `/dav/`：OPTIONS、PROPFIND、PROPPATCH、GET、HEAD、PUT、MKCOL、DELETE、MOVE、COPY、LOCK、UNLOCK。
 
 ### 筆記 × 硬碟
@@ -66,6 +67,7 @@ CodeMirror 6 編輯器、雙欄／分割預覽、大綱、專注與打字機模�
 | `/dav/*` | WebDAV（HTTP Basic） |
 | `/api/backups/run-drive`、`PATCH /api/backups/configs/:id` | 立即備份到硬碟／開關備份 |
 | `/s/:slug`、`/s/:slug/f/:uid/:name` | 公開分享頁與其附件 |
+| `/d/:slug`、`/d/:slug/raw/:name` | 公開分享的硬碟檔案（`/api/drive/share`、`/unshare`、`/shares` 管理） |
 
 ### 免費方案限制的對應
 - 每次請求 10 ms CPU、50 次 D1 查詢、請求大小上限：上傳一律分塊（每塊 4 MiB＝8 列 × 512 KiB，一個 batch 寫入）；下載每次查詢讀 4 個區塊並串流輸出；WebDAV PUT 以串流方式邊讀邊寫入區塊。
@@ -154,7 +156,7 @@ Inkvault 是 **Worker（含靜態資源）**，不是 Pages 專案，請用 *Wor
    - 一般變數 `DRIVE_MAX_FILE_MB`、`DRIVE_BACKUP_KEEP`、`ENABLE_MCP_OAUTH` 請在 `wrangler.jsonc` 的 `vars` 修改（每次部署會重新套用）
 5. **重新部署並驗證**：開 `https://inkvault.<你的子網域>.workers.dev`，檢查 `/api/health`，用 `ADMIN_USERNAME` / `ADMIN_PASSWORD` 登入。Cron 會隨部署自動註冊；內建硬碟備份預設為手動（「備份」視窗按「立即備份」），需要時再於同一處開啟每日或每週自動備份。
 
-只用控制台建立資料表的替代方式：在 D1 → `inkvault-db` → *Console* 依序貼上 `migrations/` 的每個檔案；在 `inkvault-drive` 貼上 `drive-migrations/0001_drive.sql`。建議還是用上面的 migration 指令（會記錄套用狀態）。
+只用控制台建立資料表的替代方式：在 D1 → `inkvault-db` → *Console* 依序貼上 `migrations/` 的每個檔案；在 `inkvault-drive` 依序貼上 `drive-migrations/` 的每個檔案（`0001_drive.sql`、`0002_file_shares.sql`）。建議還是用上面的 migration 指令（會記錄套用狀態）。
 
 ---
 
@@ -203,7 +205,9 @@ Inkvault is a private Markdown notepad **plus** a cloud drive in one Cloudflare 
 - Drive view in the app (switch Notes ⇄ Drive), chunked drag-and-drop uploads, folders, move/rename/copy/delete, previews, grid/list.
 - WebDAV at `/dav/` with HTTP Basic; one login (`ADMIN_USERNAME` / `ADMIN_PASSWORD`) for the web UI, the drive API and WebDAV, with shared per-IP rate limiting.
 - Note attachments (toolbar / paste / drag-drop) all go to the one shared `/筆記附件/` folder and are referenced by stable id (`/api/drive/file/<uid>/<name>`), so renames/moves never break notes; referenced files are flagged and protected from accidental deletion; public shares serve only referenced attachments.
-- Notes back up into `/筆記備份/` in the drive (keeps 30). Manual by default ("Back up now" in the Backups dialog); automatic daily or every-6-hours backups can be switched on there. External WebDAV/S3 backups remain optional.
+- Share a drive file as a public link `/d/<slug>` (password and expiry both optional; rename-safe; stop sharing any time).
+- Notes with no folder are listed under 「未分類」 (Uncategorized).
+- Notes back up into `/筆記備份/` in the drive (keeps 30). Manual by default ("Back up now" in the Backups dialog); automatic daily or weekly backups can be switched on there. External WebDAV/S3 backups remain optional.
 - Deploy: create both D1 databases + the `embedding-queue` queue, put the ids in `wrangler.jsonc`, apply both migration sets, set the `ADMIN_USERNAME` and `ADMIN_PASSWORD` secrets (no default username; `admin`, `root` etc. are refused), deploy (see the steps above).
 
 ## License

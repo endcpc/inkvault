@@ -17,7 +17,7 @@ import {
   showNotes,
   uploadToDrive,
 } from "../drive-store";
-import { driveApi, formatBytes, isTextLike, joinPath, kindOf, parentOf, type DriveItem } from "../drive-api";
+import { driveApi, formatBytes, isTextLike, joinPath, kindOf, parentOf, type DriveItem, type FileShare } from "../drive-api";
 import { openNoteInActive } from "../panes";
 import { isMobile, setMobileView } from "../layout";
 
@@ -58,6 +58,102 @@ function FolderPicker(props: { title: string; exclude?: string; onPick: (folder:
           <button class="btn primary" onClick={() => props.onPick(value)}>{t("driveConfirm")}</button>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Public link for one file: password and expiry both optional; copy; stop sharing. */
+function SharePanel(props: { path: string }) {
+  const [share, setShare] = useState<FileShare | null | undefined>(undefined);
+  const [pass, setPass] = useState("");
+  const [days, setDays] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    void driveApi.getShare(props.path).then((r) => setShare(r.share)).catch(() => setShare(null));
+  }, [props.path]);
+
+  const fullUrl = share ? `${location.origin}${share.url}` : "";
+
+  async function run(fn: () => Promise<void>) {
+    setBusy(true);
+    try {
+      await fn();
+    } catch (err) {
+      alert(errText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const create = () =>
+    run(async () => {
+      const r = await driveApi.share(props.path, { passphrase: pass.trim() || undefined, expires_in_days: days ? Number(days) : null });
+      setShare(r.share);
+      setPass("");
+    });
+
+  const stop = () => {
+    if (!confirm(t("driveShareStopConfirm"))) return;
+    void run(async () => {
+      await driveApi.unshare(props.path);
+      setShare(null);
+    });
+  };
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(fullUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      prompt(t("driveShareCopyPrompt"), fullUrl);
+    }
+  }
+
+  if (share === undefined) return null;
+  return (
+    <div class="drive-share">
+      <h3><Icon name="link" size={15} /> {t("driveShareTitle")}</h3>
+      {share ? (
+        <>
+          <div class="drive-share-row">
+            <input class="drive-share-url" readOnly value={fullUrl} onFocus={(e) => e.currentTarget.select()} />
+            <button class="btn small primary" onClick={() => void copy()}>{copied ? t("driveShareCopied") : t("driveShareCopy")}</button>
+          </div>
+          <div class="hint">
+            {share.has_passphrase ? t("driveShareProtected") : t("driveShareOpen")}
+            {" · "}
+            {share.expires_at ? t("driveShareExpires", { date: new Date(share.expires_at).toLocaleDateString() }) : t("driveShareNoExpiry")}
+            {" · "}
+            {t("driveShareDownloads", { n: share.download_count })}
+          </div>
+          <div class="drive-share-row">
+            <button class="btn small danger" disabled={busy} onClick={stop}>{t("driveShareStop")}</button>
+          </div>
+        </>
+      ) : (
+        <>
+          <div class="drive-share-row">
+            <input
+              type="password"
+              class="drive-share-pass"
+              placeholder={t("driveSharePassPlaceholder")}
+              value={pass}
+              autoComplete="new-password"
+              onInput={(e) => setPass(e.currentTarget.value)}
+            />
+            <select value={days} onChange={(e) => setDays(e.currentTarget.value)}>
+              <option value="">{t("driveShareNever")}</option>
+              <option value="1">{t("driveShareDays", { n: 1 })}</option>
+              <option value="7">{t("driveShareDays", { n: 7 })}</option>
+              <option value="30">{t("driveShareDays", { n: 30 })}</option>
+            </select>
+            <button class="btn small primary" disabled={busy} onClick={() => void create()}>{t("driveShareCreate")}</button>
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -159,6 +255,7 @@ function ItemSheet(props: { item: DriveItem; onClose: () => void; onChanged: () 
           <button class="btn small" onClick={() => setPicker("copy")}><Icon name="copy" size={15} /> {t("driveCopy")}</button>
           <button class="btn small danger" onClick={remove}><Icon name="trash" size={15} /> {t("driveDelete")}</button>
         </div>
+        {item.type === "file" && <SharePanel path={item.path} />}
         {item.type === "file" && (
           <div class="drive-refs">
             <h3>{t("driveRefsTitle")}</h3>
