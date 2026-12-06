@@ -158,6 +158,8 @@ Inkvault 是 **Worker（含靜態資源）**，不是 Pages 專案，請用 *Wor
 
 只用控制台建立資料表的替代方式：在 D1 → `inkvault-db` → *Console* 貼上 `migrations/0001_schema.sql`；在 `inkvault-drive` 貼上 `drive-migrations/0001_schema.sql`（每個資料庫只有一個 SQL 檔）。建議還是用上面的 migration 指令（會記錄套用狀態）。
 
+**已部署過的升級**：兩個 SQL 檔裡每一句都是 `IF NOT EXISTS`，所以照常重新部署並執行上面兩個 `migrations apply` 即可，已有的資料表與資料不受影響，只會補上缺少的部分（例如硬碟分享用的 `file_shares`）。
+
 ---
 
 ## WebDAV 用戶端設定
