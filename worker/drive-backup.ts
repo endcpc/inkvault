@@ -1,8 +1,9 @@
 /**
  * Built-in note backups into the drive's own folder (/筆記備份/).
  *
- * On by default with zero configuration: every account gets a backup config of type "drive"
- * (schedule "daily" → cron "17 3 * * *"). Each run writes one gzipped JSON snapshot of all notes,
+ * Manual by default: every account gets a backup config of type "drive" with no schedule, so
+ * backups only run when the user presses "back up now". Automatic backups are opt-in: set the
+ * schedule to "daily" (cron "17 3 * * *") or "6h" (every 6 hours). Each run writes one gzipped JSON snapshot of all notes,
  * folders and tags into DRIVE_DB and keeps the newest DRIVE_BACKUP_KEEP copies (default 30).
  * External WebDAV / S3 backups (worker/backups.ts) remain optional extras.
  */
@@ -26,7 +27,7 @@ const INSERT_SQL = `INSERT OR IGNORE INTO backup_configs
 /** Make sure one account has its built-in drive backup config (idempotent, one query). */
 export async function ensureDriveBackupConfig(db: D1Database, accountId: string, ts = Date.now()): Promise<void> {
   await db
-    .prepare(`${INSERT_SQL} VALUES (?1, ?2, 'drive', ?3, 1, 'daily', 'none', '{}', ?4, ?4)`)
+    .prepare(`${INSERT_SQL} VALUES (?1, ?2, 'drive', ?3, 1, NULL, 'none', '{}', ?4, ?4)`)
     .bind(driveConfigId(accountId), accountId, DRIVE_BACKUP_NAME, ts)
     .run();
 }
@@ -34,7 +35,7 @@ export async function ensureDriveBackupConfig(db: D1Database, accountId: string,
 /** Same for every account (cron). */
 export async function ensureAllDriveBackupConfigs(db: D1Database, ts = Date.now()): Promise<void> {
   await db
-    .prepare(`${INSERT_SQL} SELECT 'drive-' || id, id, 'drive', ?1, 1, 'daily', 'none', '{}', ?2, ?2 FROM accounts`)
+    .prepare(`${INSERT_SQL} SELECT 'drive-' || id, id, 'drive', ?1, 1, NULL, 'none', '{}', ?2, ?2 FROM accounts`)
     .bind(DRIVE_BACKUP_NAME, ts)
     .run();
 }

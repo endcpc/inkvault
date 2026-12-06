@@ -31,8 +31,8 @@ CodeMirror 6 編輯器、雙欄／分割預覽、大綱、專注與打字機模�
 - **公開分享**的筆記會正常顯示附件：分享頁把附件網址改寫成 `/s/<slug>/f/<uid>/…`，只會提供該筆記實際引用的檔案；設有通行碼的分享，輸入通行碼後附件才會載入。（notetion 原本的分享頁其實無法顯示附件，因為附件網址需要登入；現在可以了。）
 
 ### 備份
-- **預設自動備份到內建雲端硬碟**：每天（cron `17 3 * * *`）把所有筆記、資料夾、標籤打包成 gzip JSON，存到硬碟的 **`/筆記備份/`**，**預設開啟、不需任何設定**，保留最新 30 份（`DRIVE_BACKUP_KEEP`），較舊的自動刪除。
-- 「備份」視窗裡有 **立即備份**、開關每日自動備份、開啟備份資料夾。
+- **備份到內建雲端硬碟**：把所有筆記、資料夾、標籤打包成 gzip JSON，存到硬碟的 **`/筆記備份/`**，不需任何設定，保留最新 30 份（`DRIVE_BACKUP_KEEP`），較舊的自動刪除。
+- **預設為手動**：在「備份」視窗按 **立即備份**。也可在同一處把「自動備份」設為 **每日**（cron `17 3 * * *`，即 UTC 03:17）或 **每 6 小時**（cron `0 */6 * * *`）；設回「關閉（僅手動）」即停止自動備份。視窗裡也有開啟備份資料夾的按鈕。
 - 原本的 **外部 WebDAV／S3 備份**保留為選用功能（需設定 `BACKUP_ENCRYPTION_KEY`）。
 
 ### 同一組帳號密碼
@@ -151,7 +151,7 @@ Inkvault 是 **Worker（含靜態資源）**，不是 Pages 專案，請用 *Wor
    - `ADMIN_PASSWORD`——必填
    - `BACKUP_ENCRYPTION_KEY`——只有外部 WebDAV/S3 備份需要
    - 一般變數 `ADMIN_USERNAME`、`DRIVE_MAX_FILE_MB`、`DRIVE_BACKUP_KEEP`、`ENABLE_MCP_OAUTH` 請在 `wrangler.jsonc` 的 `vars` 修改（每次部署會重新套用）
-5. **重新部署並驗證**：開 `https://inkvault.<你的子網域>.workers.dev`，檢查 `/api/health`，用 `ADMIN_USERNAME` / `ADMIN_PASSWORD` 登入。Cron 會隨部署自動註冊；內建硬碟備份第一次會在隔天 03:17 UTC 執行，也可以在「備份」視窗按「立即備份」。
+5. **重新部署並驗證**：開 `https://inkvault.<你的子網域>.workers.dev`，檢查 `/api/health`，用 `ADMIN_USERNAME` / `ADMIN_PASSWORD` 登入。Cron 會隨部署自動註冊；內建硬碟備份預設為手動（「備份」視窗按「立即備份」），需要時再於同一處開啟每日或每 6 小時自動備份。
 
 只用控制台建立資料表的替代方式：在 D1 → `inkvault-db` → *Console* 依序貼上 `migrations/` 的每個檔案；在 `inkvault-drive` 貼上 `drive-migrations/0001_drive.sql`。建議還是用上面的 migration 指令（會記錄套用狀態）。
 
@@ -202,7 +202,7 @@ Inkvault is a private Markdown notepad **plus** a cloud drive in one Cloudflare 
 - Drive view in the app (switch Notes ⇄ Drive), chunked drag-and-drop uploads, folders, move/rename/copy/delete, previews, grid/list.
 - WebDAV at `/dav/` with HTTP Basic; one login (`ADMIN_USERNAME` / `ADMIN_PASSWORD`) for the web UI, the drive API and WebDAV, with shared per-IP rate limiting.
 - Note attachments (toolbar / paste / drag-drop) go to `/筆記附件/<note>/` and are referenced by stable id (`/api/drive/file/<uid>/<name>`), so renames/moves never break notes; referenced files are flagged and protected from accidental deletion; public shares serve only referenced attachments.
-- Notes are backed up automatically every day into `/筆記備份/` in the drive (on by default, keeps 30); "Back up now" in the Backups dialog; external WebDAV/S3 backups remain optional.
+- Notes back up into `/筆記備份/` in the drive (keeps 30). Manual by default ("Back up now" in the Backups dialog); automatic daily or every-6-hours backups can be switched on there. External WebDAV/S3 backups remain optional.
 - Deploy: create both D1 databases + the `embedding-queue` queue, put the ids in `wrangler.jsonc`, apply both migration sets, set `ADMIN_PASSWORD`, deploy (see the steps above).
 
 ## License

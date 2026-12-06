@@ -10,7 +10,6 @@ import {
   backupFileName,
   backupKeep,
   driveConfigId,
-  ensureAllDriveBackupConfigs,
   ensureDriveBackupConfig,
   writeDriveBackup,
 } from "./drive-backup";
@@ -153,8 +152,8 @@ export async function executeBackup(env: BackupEnv, accountId: string, row: Conf
 /** Cron entry point: run every enabled config whose schedule matches the trigger that fired. */
 export async function runScheduledBackups(env: BackupEnv, schedules: Schedule[]): Promise<void> {
   if (!schedules.length) return;
-  // The built-in drive backup is on by default: make sure every account has its config row.
-  if (schedules.includes("daily")) await ensureAllDriveBackupConfigs(env.DB);
+  // The built-in drive backup is manual by default (schedule NULL); it only runs here once the
+  // user opts into a schedule, so there is nothing to create for accounts without a config row.
   const marks = schedules.map((_, i) => `?${i + 1}`).join(",");
   const { results } = await env.DB.prepare(
     `SELECT id, account_id, type, name, config_json FROM backup_configs WHERE enabled = 1 AND schedule IN (${marks})`,

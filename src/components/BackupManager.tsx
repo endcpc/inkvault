@@ -138,9 +138,9 @@ export function BackupManager(props: Props) {
     }
   }
 
-  async function toggleConfig(config: BackupConfig) {
+  async function setDriveSchedule(config: BackupConfig, value: string) {
     try {
-      await api.patchBackupConfig(config.id, { enabled: !config.enabled });
+      await api.patchBackupConfig(config.id, { enabled: true, schedule: value || null });
       await loadConfigs();
     } catch (err) {
       alert(errorDetail(err));
@@ -317,8 +317,15 @@ export function BackupManager(props: Props) {
                       </button>
                       {drive && (
                         <label class="sync-scroll-toggle">
-                          <input type="checkbox" checked={!!drive.enabled} onChange={() => void toggleConfig(drive)} />
-                          {t("driveBackupDaily")}
+                          {t("driveBackupSchedule")}
+                          <select
+                            value={drive.enabled && drive.schedule ? drive.schedule : ""}
+                            onChange={(e) => void setDriveSchedule(drive, e.currentTarget.value)}
+                          >
+                            <option value="">{t("driveBackupManual")}</option>
+                            <option value="daily">{t("driveBackupDaily")}</option>
+                            <option value="6h">{t("driveBackup6h")}</option>
+                          </select>
                         </label>
                       )}
                       <button
