@@ -3,13 +3,15 @@
 # Copy this file to `.dev.vars` (gitignored) and change the values:
 #   cp .dev.vars.example .dev.vars
 #
-# For production deploys set the secret instead:
+# For production deploys set the secrets instead:
+#   npx wrangler secret put ADMIN_USERNAME
 #   npx wrangler secret put ADMIN_PASSWORD
 #
 # The sole admin account. Open registration is disabled by design;
 # whoever matches these credentials becomes (and creates, on first login) the admin account.
 # The SAME username / password is used for the web UI (notes + drive) and for WebDAV (/dav, HTTP Basic).
-ADMIN_USERNAME=admin
+# No default username: pick your own (admin / administrator / root / user / test / guest / inkvault are refused).
+ADMIN_USERNAME=choose-your-own-username
 ADMIN_PASSWORD=change-me
 
 # Encrypts EXTERNAL WebDAV / S3 backup credentials stored in D1 (AES-256-GCM). Only needed for those optional

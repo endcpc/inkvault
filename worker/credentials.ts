@@ -17,6 +17,18 @@ export interface CredEnv {
   ADMIN_PASSWORD?: string;
 }
 
+/**
+ * There is NO default username: ADMIN_USERNAME must be set explicitly (secret recommended), and
+ * well-known names that brute-force tools try first are refused. Returns null when unusable, which
+ * disables every login (web UI, drive API, WebDAV) until it is fixed.
+ */
+export const FORBIDDEN_USERNAMES = new Set(["admin", "administrator", "root", "user", "test", "guest", "inkvault"]);
+export function configuredAdminUser(env: { ADMIN_USERNAME?: string }): string | null {
+  const u = (env.ADMIN_USERNAME ?? "").trim();
+  if (!u || FORBIDDEN_USERNAMES.has(u.toLowerCase())) return null;
+  return u;
+}
+
 export async function checkAdminCredentials(
   env: CredEnv,
   db: RLDb,
@@ -25,9 +37,9 @@ export async function checkAdminCredentials(
   password: string,
   ts = now(),
 ): Promise<CredentialCheck> {
-  const adminUser = (env.ADMIN_USERNAME ?? "admin").trim();
+  const adminUser = configuredAdminUser(env);
   const adminPass = env.ADMIN_PASSWORD;
-  if (!adminPass) return { ok: false, status: 500, error: "server_misconfigured" };
+  if (!adminUser || !adminPass) return { ok: false, status: 500, error: "server_misconfigured" };
 
   const retryAfter = await loginRetryAfter(db, ip, ts);
   if (retryAfter > 0) return { ok: false, status: 429, error: "too_many_attempts", retryAfter };

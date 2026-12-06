@@ -12,11 +12,11 @@
     "run_worker_first": ["/api/*", "/dav", "/dav/*", "/s/*", "/oauth/*", "/mcp", "/mcp/*", "/sync/*", "/.well-known/*"]
   },
 
-  // Non-secret configuration. ADMIN_PASSWORD is a secret:
+  // Login: ADMIN_USERNAME and ADMIN_PASSWORD are BOTH secrets with no defaults (login is refused until
+  // both are set; well-known names such as "admin" / "root" are rejected):
   //   local  -> .dev.vars
-  //   remote -> npx wrangler secret put ADMIN_PASSWORD
+  //   remote -> npx wrangler secret put ADMIN_USERNAME && npx wrangler secret put ADMIN_PASSWORD
   "vars": {
-    "ADMIN_USERNAME": "admin",
     "APP_VERSION": "0.1.0",
     // MCP / OAuth / API-key endpoints are disabled unless this is "true".
     "ENABLE_MCP_OAUTH": "false",

@@ -36,7 +36,7 @@ CodeMirror 6 編輯器、雙欄／分割預覽、大綱、專注與打字機模�
 - 原本的 **外部 WebDAV／S3 備份**保留為選用功能（需設定 `BACKUP_ENCRYPTION_KEY`）。
 
 ### 同一組帳號密碼
-網頁介面（筆記與硬碟）使用 notetion 的 session 登入；WebDAV 與硬碟 API 也接受 HTTP Basic，**帳密都是 `ADMIN_USERNAME` / `ADMIN_PASSWORD`**。Basic 驗證失敗同樣計入登入限流（同一 IP 15 分鐘內失敗 8 次即暫時封鎖，WebDAV 與登入頁一起封鎖）。d1-driver 的 `AUTH_USER` / `AUTH_PASSWORD` 已移除。
+網頁介面（筆記與硬碟）使用 notetion 的 session 登入；WebDAV 與硬碟 API 也接受 HTTP Basic，**帳密都是 `ADMIN_USERNAME` / `ADMIN_PASSWORD`**（兩者都是 secret、沒有預設值，常見名稱如 `admin` 會被拒絕）。Basic 驗證失敗同樣計入登入限流（同一 IP 15 分鐘內失敗 8 次即暫時封鎖，WebDAV 與登入頁一起封鎖）。d1-driver 的 `AUTH_USER` / `AUTH_PASSWORD` 已移除。
 
 ---
 
@@ -100,7 +100,7 @@ npm run dev                           # http://localhost:5173
 ```sh
 npm run build && npm run db:reset:local
 npx vite preview --port 8788 &
-B=http://localhost:8788 ADMIN_PASSWORD=<.dev.vars 的密碼> sh scripts/smoke-test.sh
+B=http://localhost:8788 ADMIN_USERNAME=<.dev.vars 的用戶名> ADMIN_PASSWORD=<.dev.vars 的密碼> sh scripts/smoke-test.sh
 ```
 
 ---
@@ -121,7 +121,7 @@ B=http://localhost:8788 ADMIN_PASSWORD=<.dev.vars 的密碼> sh scripts/smoke-te
    npx wrangler d1 migrations apply inkvault-db --remote
    npx wrangler d1 migrations apply inkvault-drive --remote
    ```
-5. `npx wrangler secret put ADMIN_PASSWORD`（`ADMIN_USERNAME` 預設 `admin`，在 `wrangler.jsonc` 的 `vars` 修改）
+5. `npx wrangler secret put ADMIN_USERNAME` 與 `npx wrangler secret put ADMIN_PASSWORD`（**沒有預設用戶名**，兩者都必須設定；`admin`、`administrator`、`root`、`user`、`test`、`guest`、`inkvault` 會被拒絕，未設定或用了這些名稱時網頁、硬碟 API 與 WebDAV 一律無法登入）
 6. （選用，只有外部 WebDAV/S3 備份需要）`openssl rand -base64 48` → `npx wrangler secret put BACKUP_ENCRYPTION_KEY`
 7. `npm run deploy`
 
@@ -148,9 +148,10 @@ Inkvault 是 **Worker（含靜態資源）**，不是 Pages 專案，請用 *Wor
      （每次部署自動套用新的 migration，已套用的會略過。）
    - 若出現 `vite: not found`，代表沒裝 devDependencies：加建置變數 `NODE_ENV=development`，或把 Build command 改成 `npm install --include=dev && npm run build`。
 4. **設定 Secret**（Worker → Settings → *Variables and Secrets* → 類型選 **Secret**）
+   - `ADMIN_USERNAME`——必填，自訂用戶名（無預設；`admin` 等常見名稱會被拒絕）
    - `ADMIN_PASSWORD`——必填
    - `BACKUP_ENCRYPTION_KEY`——只有外部 WebDAV/S3 備份需要
-   - 一般變數 `ADMIN_USERNAME`、`DRIVE_MAX_FILE_MB`、`DRIVE_BACKUP_KEEP`、`ENABLE_MCP_OAUTH` 請在 `wrangler.jsonc` 的 `vars` 修改（每次部署會重新套用）
+   - 一般變數 `DRIVE_MAX_FILE_MB`、`DRIVE_BACKUP_KEEP`、`ENABLE_MCP_OAUTH` 請在 `wrangler.jsonc` 的 `vars` 修改（每次部署會重新套用）
 5. **重新部署並驗證**：開 `https://inkvault.<你的子網域>.workers.dev`，檢查 `/api/health`，用 `ADMIN_USERNAME` / `ADMIN_PASSWORD` 登入。Cron 會隨部署自動註冊；內建硬碟備份預設為手動（「備份」視窗按「立即備份」），需要時再於同一處開啟每日或每 6 小時自動備份。
 
 只用控制台建立資料表的替代方式：在 D1 → `inkvault-db` → *Console* 依序貼上 `migrations/` 的每個檔案；在 `inkvault-drive` 貼上 `drive-migrations/0001_drive.sql`。建議還是用上面的 migration 指令（會記錄套用狀態）。
@@ -203,7 +204,7 @@ Inkvault is a private Markdown notepad **plus** a cloud drive in one Cloudflare 
 - WebDAV at `/dav/` with HTTP Basic; one login (`ADMIN_USERNAME` / `ADMIN_PASSWORD`) for the web UI, the drive API and WebDAV, with shared per-IP rate limiting.
 - Note attachments (toolbar / paste / drag-drop) go to `/筆記附件/<note>/` and are referenced by stable id (`/api/drive/file/<uid>/<name>`), so renames/moves never break notes; referenced files are flagged and protected from accidental deletion; public shares serve only referenced attachments.
 - Notes back up into `/筆記備份/` in the drive (keeps 30). Manual by default ("Back up now" in the Backups dialog); automatic daily or every-6-hours backups can be switched on there. External WebDAV/S3 backups remain optional.
-- Deploy: create both D1 databases + the `embedding-queue` queue, put the ids in `wrangler.jsonc`, apply both migration sets, set `ADMIN_PASSWORD`, deploy (see the steps above).
+- Deploy: create both D1 databases + the `embedding-queue` queue, put the ids in `wrangler.jsonc`, apply both migration sets, set the `ADMIN_USERNAME` and `ADMIN_PASSWORD` secrets (no default username; `admin`, `root` etc. are refused), deploy (see the steps above).
 
 ## License
 MIT — see [LICENSE](LICENSE). Based on notetion © 2026 transfermer; drive/WebDAV code ported from d1-driver by heartnathan.

@@ -11,7 +11,7 @@ import {
 } from "./session";
 import { newId, now } from "./util";
 import { seedStarterNotes } from "./seed";
-import { BASIC_REALM, checkAdminCredentials, clientIp, onLoginSuccess, parseBasicAuth } from "./credentials";
+import { BASIC_REALM, checkAdminCredentials, configuredAdminUser, clientIp, onLoginSuccess, parseBasicAuth } from "./credentials";
 import { ensureDriveBackupConfig } from "./drive-backup";
 
 export type AppEnv = {
@@ -28,7 +28,8 @@ export const requireAuth = createMiddleware<AppEnv>(async (c, next) => {
 
 /** The sole admin account row, if it exists (Basic-auth callers have no session to resolve). */
 export async function adminAccount(env: Env): Promise<Account | null> {
-  const user = (env.ADMIN_USERNAME ?? "admin").trim();
+  const user = configuredAdminUser(env);
+  if (!user) return null;
   return env.DB.prepare(`SELECT id, username, role FROM accounts WHERE username = ?1`).bind(user).first<Account>();
 }
 
@@ -73,7 +74,7 @@ export const authRoutes = new Hono<AppEnv>();
 
 authRoutes.post("/login", async (c) => {
   if (!c.env.ADMIN_PASSWORD) {
-    return c.json({ error: "server_misconfigured", detail: "ADMIN_PASSWORD is not set" }, 500);
+    return c.json({ error: "server_misconfigured", detail: "ADMIN_USERNAME / ADMIN_PASSWORD not set, or ADMIN_USERNAME is a forbidden default such as admin" }, 500);
   }
 
   let body: unknown;
@@ -95,7 +96,7 @@ authRoutes.post("/login", async (c) => {
       c.header("Retry-After", String(check.retryAfter));
       return c.json({ error: check.error, retry_after: check.retryAfter }, 429);
     }
-    if (check.status === 500) return c.json({ error: "server_misconfigured", detail: "ADMIN_PASSWORD is not set" }, 500);
+    if (check.status === 500) return c.json({ error: "server_misconfigured", detail: "ADMIN_USERNAME / ADMIN_PASSWORD not set, or ADMIN_USERNAME is a forbidden default such as admin" }, 500);
     return c.json({ error: "invalid_credentials" }, 401);
   }
   await onLoginSuccess(db, ip);

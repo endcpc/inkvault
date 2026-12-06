@@ -98,6 +98,7 @@ export function asD1(db: FakeD1): D1Database {
 }
 
 export const PASSWORD = "test-password-123";
+export const TEST_USER = "ink-owner-test";
 
 /** Env for the whole Worker app, with both databases migrated. */
 export function makeEnv(extra: Record<string, unknown> = {}) {
@@ -106,7 +107,7 @@ export function makeEnv(extra: Record<string, unknown> = {}) {
   const env = {
     DB,
     DRIVE_DB,
-    ADMIN_USERNAME: "admin",
+    ADMIN_USERNAME: TEST_USER,
     ADMIN_PASSWORD: PASSWORD,
     APP_VERSION: "test",
     ENABLE_MCP_OAUTH: "false",
@@ -118,4 +119,4 @@ export function makeEnv(extra: Record<string, unknown> = {}) {
   return env as typeof env & Env;
 }
 
-export const basic = (user = "admin", pass = PASSWORD) => "Basic " + Buffer.from(`${user}:${pass}`).toString("base64");
+export const basic = (user = TEST_USER, pass = PASSWORD) => "Basic " + Buffer.from(`${user}:${pass}`).toString("base64");

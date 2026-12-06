@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { req, makeEnv, basic, login, json, PASSWORD } from "./helpers/app.ts";
+import { req, makeEnv, basic, login, json, PASSWORD, TEST_USER } from "./helpers/app.ts";
 import { LOGIN_MAX_FAILURES } from "../worker/ratelimit.ts";
 import { parseBasicAuth } from "../worker/credentials.ts";
 
@@ -22,7 +22,7 @@ test("one ADMIN_USERNAME / ADMIN_PASSWORD for web session, drive API and WebDAV"
   assert.equal((await req(env, "/dav/", { method: "PROPFIND", headers: { Authorization: basic() } })).status, 207);
   assert.equal((await req(env, "/api/drive/usage", { headers: { Authorization: basic() } })).status, 200);
   // wrong password / wrong user rejected
-  assert.equal((await req(env, "/dav/", { method: "PROPFIND", headers: { Authorization: basic("admin", "nope") } })).status, 401);
+  assert.equal((await req(env, "/dav/", { method: "PROPFIND", headers: { Authorization: basic(TEST_USER, "nope") } })).status, 401);
   assert.equal((await req(env, "/dav/", { method: "PROPFIND", headers: { Authorization: basic("root", PASSWORD) } })).status, 401);
   // Basic is NOT accepted for the notes API (session only, as before)
   assert.equal((await req(env, "/api/notes", { headers: { Authorization: basic() } })).status, 401);
@@ -35,7 +35,7 @@ test("failed Basic attempts share the login rate limiter (locks WebDAV and the l
   const env = makeEnv();
   const ip = "203.0.113.9";
   for (let i = 0; i < LOGIN_MAX_FAILURES; i++) {
-    const r = await req(env, "/dav/", { method: "PROPFIND", headers: { Authorization: basic("admin", "bad" + i) }, ip });
+    const r = await req(env, "/dav/", { method: "PROPFIND", headers: { Authorization: basic(TEST_USER, "bad" + i) }, ip });
     assert.equal(r.status, 401);
   }
   let r = await req(env, "/dav/", { method: "PROPFIND", headers: { Authorization: basic() }, ip });
@@ -44,7 +44,7 @@ test("failed Basic attempts share the login rate limiter (locks WebDAV and the l
   r = await req(env, "/api/auth/login", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ username: "admin", password: PASSWORD }),
+    body: JSON.stringify({ username: TEST_USER, password: PASSWORD }),
     ip,
   });
   assert.equal(r.status, 429, "web login is locked for the same IP");
@@ -61,4 +61,20 @@ test("Basic header parsing is UTF-8 safe", () => {
   assert.deepEqual(parseBasicAuth(h), { username: "管理員", password: "密碼:含冒號" });
   assert.equal(parseBasicAuth("Bearer x"), null);
   assert.equal(parseBasicAuth("Basic !!!"), null);
+});
+
+test("no default username: unset or well-known names (admin, root…) disable every login", async () => {
+  for (const name of [undefined, "", "admin", "Admin", "root", "administrator"]) {
+    const env = makeEnv();
+    (env as any).ADMIN_USERNAME = name;
+    const u = name || "admin";
+    const web = await req(env, "/api/auth/login", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ username: u, password: PASSWORD }),
+    });
+    assert.equal(web.status, 500, `web login must be refused for ADMIN_USERNAME=${JSON.stringify(name)}`);
+    const dav = await req(env, "/dav/", { method: "PROPFIND", headers: { Authorization: basic(u, PASSWORD) } });
+    assert.equal(dav.status, 500, `WebDAV must be refused for ADMIN_USERNAME=${JSON.stringify(name)}`);
+  }
 });

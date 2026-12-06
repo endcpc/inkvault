@@ -1,5 +1,6 @@
 import { app } from "../../worker/app.ts";
-import { makeEnv, basic, PASSWORD } from "./d1.ts";
+import { makeEnv, basic, PASSWORD, TEST_USER } from "./d1.ts";
+export { TEST_USER };
 
 export { app, makeEnv, basic, PASSWORD };
 
@@ -16,7 +17,7 @@ export async function login(env: TestEnv, password = PASSWORD, ip = "10.0.0.1"):
   const r = await req(env, "/api/auth/login", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ username: "admin", password }),
+    body: JSON.stringify({ username: TEST_USER, password }),
     ip,
   });
   if (r.status !== 200) throw new Error(`login failed: ${r.status} ${await r.text()}`);

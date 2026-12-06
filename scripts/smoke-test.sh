@@ -9,7 +9,7 @@
 # Start from an empty local database (npm run db:reset:local): byte counts below assume it.
 set -u
 B=${B:-http://127.0.0.1:8788}
-U=${ADMIN_USERNAME:-admin}
+U=${ADMIN_USERNAME:?set ADMIN_USERNAME (no default)}
 P=${ADMIN_PASSWORD:-change-me}
 A="-u $U:$P"
 T=${TMPDIR:-/tmp}/inkvault-smoke.$$

@@ -239,7 +239,7 @@ async function authenticate(request: Request, env: DavEnv): Promise<Response | n
   const check = await checkAdminCredentials(env, env.DB, clientIp(request), basic.username, basic.password);
   if (check.ok) return null;
   if (check.status === 429) return text(429, "429 Too many failed sign-in attempts", { "Retry-After": String(check.retryAfter) });
-  if (check.status === 500) return text(500, "500 ADMIN_PASSWORD is not set");
+  if (check.status === 500) return text(500, "500 ADMIN_USERNAME / ADMIN_PASSWORD not set (or ADMIN_USERNAME is a forbidden default such as admin)");
   return text(401, "401 Unauthorized", { "WWW-Authenticate": BASIC_REALM });
 }
 
