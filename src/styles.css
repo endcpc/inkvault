@@ -403,6 +403,18 @@ textarea {
   font-weight: 600;
 }
 
+.scope-count {
+  margin-left: auto;
+  padding-left: 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.scope.active .scope-count {
+  color: inherit;
+}
+
 .tag-count {
   color: var(--text-muted);
   font-size: 11px;

@@ -1,6 +1,6 @@
 import { signal } from "@preact/signals";
 import { api, ApiError } from "./api";
-import type { Account, Folder, NoteMeta, SettingsMap, TagCount } from "./api";
+import type { Account, Folder, FolderCounts, NoteMeta, SettingsMap, TagCount } from "./api";
 import { setLocale } from "./i18n";
 import type { Locale } from "./i18n";
 import { setTheme } from "./theme";
@@ -28,6 +28,8 @@ export const booting = signal(true);
 export const account = signal<Account | null>(null);
 export const settings = signal<SettingsMap>({});
 export const folders = signal<Folder[]>([]);
+/** Sidebar counts for 「全部筆記」/「未分類」; null until the server has answered (e.g. offline). */
+export const folderCounts = signal<FolderCounts | null>(null);
 export const notes = signal<NoteMeta[]>([]);
 export const activeNoteId = signal<string | null>(null);
 export const activeFolderId = signal<string | null>(null);
@@ -58,6 +60,7 @@ export async function refreshLists(): Promise<void> {
   ]);
   notes.value = notesRes.notes;
   folders.value = foldersRes.folders;
+  folderCounts.value = foldersRes.counts ?? null;
   if (tagsRes) {
     tags.value = tagsRes.tags;
     // The selected tag vanished (its last note was edited/deleted): fall back to all notes.

@@ -20,13 +20,29 @@ const FOLDER_COLS = "id, parent_id, name, sort_order, created_at, updated_at";
 const NAME_MAX = 120;
 
 // GET /api/folders — flat list; the client builds the tree.
+// Each folder carries note_count (notes directly in it, trash excluded);
+// counts.all / counts.unfiled feed 「全部筆記」 and 「未分類」 in the sidebar.
 foldersRoutes.get("/", async (c) => {
-  const { results } = await c.env.DB.prepare(
-    `SELECT ${FOLDER_COLS} FROM folders WHERE account_id = ?1 ORDER BY sort_order ASC, created_at ASC LIMIT 500`,
-  )
-    .bind(c.get("account").id)
-    .all();
-  return c.json({ folders: results ?? [] });
+  const accountId = c.get("account").id;
+  const [folderRes, countRes] = await c.env.DB.batch([
+    c.env.DB.prepare(
+      `SELECT ${FOLDER_COLS} FROM folders WHERE account_id = ?1 ORDER BY sort_order ASC, created_at ASC LIMIT 500`,
+    ).bind(accountId),
+    c.env.DB.prepare(
+      `SELECT folder_id, COUNT(*) AS n FROM notes WHERE account_id = ?1 AND deleted_at IS NULL GROUP BY folder_id`,
+    ).bind(accountId),
+  ]);
+  const byFolder = new Map<string | null, number>();
+  let all = 0;
+  for (const r of (countRes.results ?? []) as { folder_id: string | null; n: number }[]) {
+    byFolder.set(r.folder_id, r.n);
+    all += r.n;
+  }
+  const rows = (folderRes.results ?? []) as Omit<FolderRow, "account_id">[];
+  return c.json({
+    folders: rows.map((f) => ({ ...f, note_count: byFolder.get(f.id) ?? 0 })),
+    counts: { all, unfiled: byFolder.get(null) ?? 0 }, // same rule as ?folder_id=none
+  });
 });
 
 // POST /api/folders

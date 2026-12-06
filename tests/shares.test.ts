@@ -10,7 +10,7 @@ const sql = src.match(/`(INSERT INTO shares[\s\S]*?)`/)![1].replace(/\?(\d)/g, "
 test("re-sharing the same note replaces the slug instead of failing", () => {
   const db = new DatabaseSync(":memory:");
   db.exec("PRAGMA foreign_keys=ON");
-  for (const f of ["0001_init.sql", "0007_sharing.sql"]) db.exec(readFileSync(new URL(`../migrations/${f}`, import.meta.url), "utf8"));
+  for (const f of ["0001_schema.sql"]) db.exec(readFileSync(new URL(`../migrations/${f}`, import.meta.url), "utf8"));
   db.exec("INSERT INTO accounts(id,username,role,created_at) VALUES('a','a','admin',1)");
   db.exec("INSERT INTO notes(id,account_id,title,content,created_at,updated_at) VALUES('n','a','t','c',1,1)");
   const run = (id: string, slug: string, pass: string | null) =>

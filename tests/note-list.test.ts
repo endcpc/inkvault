@@ -15,7 +15,7 @@ const ids = (q: Parameters<typeof buildNoteListQuery>[0]) => {
 before(() => {
   sql = new DatabaseSync(":memory:");
   sql.exec("PRAGMA foreign_keys=ON");
-  for (const f of ["0001_init.sql", "0003_search.sql"]) sql.exec(readFileSync(new URL(`../migrations/${f}`, import.meta.url), "utf8"));
+  for (const f of ["0001_schema.sql"]) sql.exec(readFileSync(new URL(`../migrations/${f}`, import.meta.url), "utf8"));
   sql.exec("INSERT INTO accounts(id,username,role,created_at) VALUES('a','a','admin',1),('b','b','admin',1)");
   sql.exec("INSERT INTO folders(id,account_id,name,created_at,updated_at) VALUES('f1','a','F',1,1)");
   const note = sql.prepare("INSERT INTO notes(id,account_id,folder_id,title,content,archived,deleted_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?,1,1)");

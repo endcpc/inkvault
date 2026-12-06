@@ -7,7 +7,7 @@ import { extractTags } from "../worker/tags-extract.ts";
 
 function db() {
   const sql = new DatabaseSync(":memory:");
-  sql.exec(readFileSync(new URL("../migrations/0009_login_attempts.sql", import.meta.url), "utf8"));
+  sql.exec(readFileSync(new URL("../migrations/0001_schema.sql", import.meta.url), "utf8"));
   const d: RLDb = {
     prepare: (q: string) => ({
       bind: (...v: unknown[]) => ({

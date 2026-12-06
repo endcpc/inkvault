@@ -8,7 +8,7 @@ import { keywordSearch, ftsSafeQuery, escapeLike, containsCJK, type D1Like } fro
 function makeDb() {
   const sql = new DatabaseSync(":memory:");
   sql.exec("PRAGMA foreign_keys=ON");
-  for (const f of ["0001_init.sql", "0003_search.sql"]) {
+  for (const f of ["0001_schema.sql"]) {
     sql.exec(readFileSync(new URL(`../migrations/${f}`, import.meta.url), "utf8"));
   }
   const d1: D1Like = {

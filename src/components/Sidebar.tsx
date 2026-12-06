@@ -9,6 +9,7 @@ import {
   createFolder,
   createNote,
   folders,
+  folderCounts,
   logout,
   removeFolder,
   renameFolder,
@@ -153,6 +154,7 @@ export function Sidebar(props: SidebarProps) {
           }}
         >
           <Icon name="inbox" size={16} /> <span class="folder-name">{t("allNotes")}</span>
+          <NoteCount n={folderCounts.value?.all} />
         </button>
 
         <button
@@ -171,6 +173,7 @@ export function Sidebar(props: SidebarProps) {
           }}
         >
           <Icon name="file" size={16} /> <span class="folder-name">{t("noFolder")}</span>
+          <NoteCount n={folderCounts.value?.unfiled} />
         </button>
 
         {folders.value.map((f) => (
@@ -194,6 +197,7 @@ export function Sidebar(props: SidebarProps) {
               }}
             >
               <Icon name="folder" size={16} /> <span class="folder-name">{f.name}</span>
+              <NoteCount n={f.note_count} />
             </button>
             <button
               class="scope-del"
@@ -344,5 +348,15 @@ export function Sidebar(props: SidebarProps) {
         onClose={() => setShowNotices(false)}
       />
     </aside>
+  );
+}
+
+/** Number of notes in a sidebar scope; hidden when unknown (offline / folder made offline). */
+function NoteCount(props: { n: number | undefined }) {
+  if (props.n === undefined) return null;
+  return (
+    <span class="scope-count" aria-label={t("noteCountLabel", { n: props.n })}>
+      {props.n}
+    </span>
   );
 }

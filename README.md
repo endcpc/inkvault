@@ -156,7 +156,7 @@ Inkvault 是 **Worker（含靜態資源）**，不是 Pages 專案，請用 *Wor
    - 一般變數 `DRIVE_MAX_FILE_MB`、`DRIVE_BACKUP_KEEP`、`ENABLE_MCP_OAUTH` 請在 `wrangler.jsonc` 的 `vars` 修改（每次部署會重新套用）
 5. **重新部署並驗證**：開 `https://inkvault.<你的子網域>.workers.dev`，檢查 `/api/health`，用 `ADMIN_USERNAME` / `ADMIN_PASSWORD` 登入。Cron 會隨部署自動註冊；內建硬碟備份預設為手動（「備份」視窗按「立即備份」），需要時再於同一處開啟每日或每週自動備份。
 
-只用控制台建立資料表的替代方式：在 D1 → `inkvault-db` → *Console* 依序貼上 `migrations/` 的每個檔案；在 `inkvault-drive` 依序貼上 `drive-migrations/` 的每個檔案（`0001_drive.sql`、`0002_file_shares.sql`）。建議還是用上面的 migration 指令（會記錄套用狀態）。
+只用控制台建立資料表的替代方式：在 D1 → `inkvault-db` → *Console* 貼上 `migrations/0001_schema.sql`；在 `inkvault-drive` 貼上 `drive-migrations/0001_schema.sql`（每個資料庫只有一個 SQL 檔）。建議還是用上面的 migration 指令（會記錄套用狀態）。
 
 ---
 

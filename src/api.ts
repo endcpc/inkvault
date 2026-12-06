@@ -38,6 +38,13 @@ export interface Folder {
   sort_order: number;
   created_at: number;
   updated_at: number;
+  /** Notes directly in this folder (trash excluded); absent for folders made offline. */
+  note_count?: number;
+}
+
+export interface FolderCounts {
+  all: number;
+  unfiled: number;
 }
 
 export type SettingsMap = Record<string, string>;
@@ -165,7 +172,7 @@ export const api = {
 
   listTags: () => request<{ tags: TagCount[] }>("/api/tags"),
 
-  listFolders: () => request<{ folders: Folder[] }>("/api/folders"),
+  listFolders: () => request<{ folders: Folder[]; counts?: FolderCounts }>("/api/folders"),
   createFolder: (name: string, parentId: string | null = null) =>
     request<{ folder: Folder }>("/api/folders", { method: "POST", json: { name, parent_id: parentId } }),
   patchFolder: (id: string, patch: Record<string, unknown>) =>
