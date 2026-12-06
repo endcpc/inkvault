@@ -7,16 +7,17 @@ export type BackupType = "webdav" | "s3";
  * wrangler.jsonc. (Free-form cron strings were stored before, but only an exact
  * string match against the firing trigger ever ran, so almost nothing did.)
  */
-export const SCHEDULES = ["daily", "6h"] as const;
+export const SCHEDULES = ["daily", "weekly"] as const;
 export type Schedule = (typeof SCHEDULES)[number];
 
 /** MUST match `triggers.crons` in wrangler.jsonc (a test enforces this). */
 export const CRON_DAILY = "17 3 * * *";
-export const CRON_EVERY_6H = "0 */6 * * *";
+/** Sundays 04:17 UTC (a different minute from the daily run). */
+export const CRON_WEEKLY = "17 4 * * 0";
 
 export function cronToSchedules(cron: string): Schedule[] {
   if (cron === CRON_DAILY) return ["daily"];
-  if (cron === CRON_EVERY_6H) return ["6h"];
+  if (cron === CRON_WEEKLY) return ["weekly"];
   return [];
 }
 

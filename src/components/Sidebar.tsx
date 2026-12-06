@@ -3,6 +3,7 @@ import {
   account,
   activeFolderId,
   activeTag,
+  UNFILED,
   changeLocale,
   changeTheme,
   createFolder,
@@ -152,6 +153,24 @@ export function Sidebar(props: SidebarProps) {
           }}
         >
           <Icon name="inbox" size={16} /> <span class="folder-name">{t("allNotes")}</span>
+        </button>
+
+        <button
+          class={!trashMode.value && activeFolderId.value === UNFILED ? "scope active" : "scope"}
+          onClick={() => {
+            void selectFolder(UNFILED);
+            showListOnMobile();
+          }}
+          onDragOver={(e) => {
+            e.preventDefault();
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            const noteId = e.dataTransfer?.getData("text/plain");
+            if (noteId) void onDropFolder(null, noteId);
+          }}
+        >
+          <Icon name="file" size={16} /> <span class="folder-name">{t("noFolder")}</span>
         </button>
 
         {folders.value.map((f) => (

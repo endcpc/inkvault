@@ -11,6 +11,7 @@ import {
   driveUsage,
   driveViewMode,
   navigate,
+  navigateUp,
   refreshDrive,
   setDriveViewMode,
   showNotes,
@@ -198,6 +199,20 @@ export function DriveView() {
     void refreshDrive();
   }, []);
 
+  // Backspace / Alt+↑ = up one level (not while typing or with a dialog open).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+      if (document.querySelector(".modal-overlay")) return;
+      if (e.key === "Backspace" || (e.altKey && e.key === "ArrowUp")) {
+        if (navigateUp()) e.preventDefault();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   const cwd = driveCwd.value;
   const items = driveItems.value;
   const mode = driveViewMode.value;
@@ -247,9 +262,27 @@ export function DriveView() {
       onDrop={onDrop}
     >
       <div class="editor-toolbar drive-toolbar">
-        {isMobile.value && (
-          <button class="btn ghost small icon-btn back-btn" title={t("back")} aria-label={t("back")} onClick={() => setMobileView("nav")}>
+        {isMobile.value ? (
+          // On a phone this one button is "back": up a folder first, then out to the menu at the root.
+          <button
+            class="btn ghost small icon-btn back-btn"
+            title={cwd === "/" ? t("back") : t("driveUp")}
+            aria-label={cwd === "/" ? t("back") : t("driveUp")}
+            onClick={() => {
+              if (!navigateUp()) setMobileView("nav");
+            }}
+          >
             <Icon name="back" size={22} />
+          </button>
+        ) : (
+          <button
+            class="btn ghost small icon-btn drive-up-btn"
+            title={`${t("driveUp")} (Backspace)`}
+            aria-label={t("driveUp")}
+            disabled={cwd === "/"}
+            onClick={() => navigateUp()}
+          >
+            <Icon name="back" size={18} />
           </button>
         )}
         <nav class="drive-crumbs" aria-label={t("driveTitle")}>

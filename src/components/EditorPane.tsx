@@ -311,7 +311,7 @@ export function EditorPane(props: Props) {
 
   /**
    * Upload files as note attachments (chunked, any size up to the drive cap) into the drive folder
-   * /筆記附件/<note>/ and insert Markdown: images / video / audio embed inline, other files as links.
+   * /筆記附件/ (one shared folder) and insert Markdown: images / video / audio embed inline, other files as links.
    * Links use the file's stable id, so renaming or moving it in the Drive never breaks the note.
    */
   async function attachFiles(files: File[], pos: number | null = null): Promise<void> {

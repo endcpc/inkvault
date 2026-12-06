@@ -31,6 +31,12 @@ export const folders = signal<Folder[]>([]);
 export const notes = signal<NoteMeta[]>([]);
 export const activeNoteId = signal<string | null>(null);
 export const activeFolderId = signal<string | null>(null);
+/** Sidebar scope 「未分類」: notes in no folder (the API's `folder_id=none`). */
+export const UNFILED = "none";
+/** Folder a new note goes into for the current scope (none for 全部筆記 / 未分類 / trash). */
+function folderForNewNote(): string | null {
+  return trashMode.value || activeFolderId.value === UNFILED ? null : activeFolderId.value;
+}
 export const tags = signal<TagCount[]>([]);
 export const activeTag = signal<string | null>(null);
 export const trashMode = signal(false);
@@ -154,7 +160,7 @@ export async function selectTrash(): Promise<void> {
 
 export async function createNote(): Promise<void> {
   try {
-    const res = await api.createNote({ folder_id: trashMode.value ? null : activeFolderId.value });
+    const res = await api.createNote({ folder_id: folderForNewNote() });
     await refreshLists();
     activeNoteId.value = res.note.id;
     openNoteInActive(res.note.id); // open the new note in the editor right away
@@ -168,7 +174,7 @@ export async function createNote(): Promise<void> {
       if (!navigator.onLine) {
         const localNote: NoteMeta = {
           id: crypto.randomUUID(),
-          folder_id: trashMode.value ? null : activeFolderId.value,
+          folder_id: folderForNewNote(),
           title: "",
           version: 1,
           favorite: 0,

@@ -29,11 +29,16 @@ test("note attachment flow: >5 MB chunked upload into /筆記附件/, stable URL
 
   const big = new Uint8Array(6 * 1024 * 1024 + 123).map((_, i) => i & 0xff); // above notetion's old 5 MB cap
   const vid = await attach(env, cookie, note.id, "clip (1).mp4", big, "video/mp4");
-  assert.match(vid.path, /^\/筆記附件\/旅行 _ 計畫 · [0-9a-f]{8}\/clip \(1\)\.mp4$/);
+  assert.match(vid.path, /^\/筆記附件\/clip \(1\)\.mp4$/, "straight into the shared folder, no per-note sub-folder");
   assert.equal(vid.url, `/api/drive/file/${vid.uid}/clip%20%281%29.mp4`, "parentheses escaped so the markdown link is valid");
   const img = await attach(env, cookie, note.id, "photo.png", new Uint8Array([137, 80, 78, 71]), "image/png");
   const again = await attach(env, cookie, note.id, "photo.png", new Uint8Array([1]), "image/png");
   assert.match(again.path, /photo \(2\)\.png$/, "same name gets a free variant, never overwrites");
+  const other = (await json(env, cookie, "POST", "/api/notes", { title: "另一則", content: "" })).data.note;
+  const fromOther = await attach(env, cookie, other.id, "photo.png", new Uint8Array([2]), "image/png");
+  assert.equal(fromOther.path, "/筆記附件/photo (3).png", "other notes share the same folder");
+  const sub = (await json(env, cookie, "GET", "/api/drive/list?path=%2F%E7%AD%86%E8%A8%98%E9%99%84%E4%BB%B6")).data.items;
+  assert.ok(sub.every((i: { type: string }) => i.type === "file"), "no per-note sub-folders");
 
   // the editor inserts markdown and autosaves the note
   const content = `![clip](${vid.url})\n![photo](${img.url})\n[📎 doc](/api/drive/file/${again.uid}/photo%20%282%29.png)`;

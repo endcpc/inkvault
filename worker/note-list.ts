@@ -8,6 +8,9 @@ export interface NoteListQuery {
   tag?: string | null;
 }
 
+/** `folder_id=none`: the notes in no folder, shown as 「未分類」. (Folder ids are UUIDs, so no clash.) */
+export const UNFILED_FOLDER = "none";
+
 export function normalizeTag(raw: string | null | undefined): string | null {
   if (!raw) return null;
   const t = raw.trim().replace(/^#+/, "").toLowerCase();
@@ -20,7 +23,9 @@ export function buildNoteListQuery(q: NoteListQuery, listCols: string): { sql: s
     q.trash ? "deleted_at IS NOT NULL" : q.archived ? "deleted_at IS NULL AND archived = 1" : "deleted_at IS NULL AND archived = 0",
   ];
   const params: (string | number | null)[] = [q.accountId];
-  if (q.folderId) {
+  if (q.folderId === UNFILED_FOLDER) {
+    clauses.push("folder_id IS NULL");
+  } else if (q.folderId) {
     params.push(q.folderId);
     clauses.push(`folder_id = ?${params.length}`);
   }

@@ -290,7 +290,7 @@ export function BackupManager(props: Props) {
                 <select value={schedule} onChange={(e) => setSchedule(e.currentTarget.value)}>
                   <option value="">Manual only</option>
                   <option value="daily">Daily (about 03:17 UTC)</option>
-                  <option value="6h">Every 6 hours</option>
+                  <option value="weekly">Weekly (Sundays, about 04:17 UTC)</option>
                 </select>
               </label>
 
@@ -324,7 +324,7 @@ export function BackupManager(props: Props) {
                           >
                             <option value="">{t("driveBackupManual")}</option>
                             <option value="daily">{t("driveBackupDaily")}</option>
-                            <option value="6h">{t("driveBackup6h")}</option>
+                            <option value="weekly">{t("driveBackupWeekly")}</option>
                           </select>
                         </label>
                       )}
@@ -357,7 +357,7 @@ export function BackupManager(props: Props) {
                       <div class="config-name">{config.name}</div>
                       <div class="config-meta">
                         <span class="config-type">{config.type.toUpperCase()}</span>
-                        {config.schedule && <span>Schedule: {config.schedule === "6h" ? "every 6 hours" : config.schedule === "daily" ? "daily" : config.schedule}</span>}
+                        {config.schedule && <span>Schedule: {config.schedule === "weekly" ? "weekly" : config.schedule === "daily" ? "daily" : config.schedule}</span>}
                         <span>Created: {new Date(config.created_at).toLocaleDateString()}</span>
                       </div>
                     </div>

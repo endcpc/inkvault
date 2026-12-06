@@ -42,6 +42,8 @@ test("tag filter returns only that account's live notes with the tag", () => {
 test("tag combines with folder; no tag keeps old behaviour", () => {
   assert.deepEqual(ids({ accountId: "a", tag: "work", folderId: "f1" }), ["n1"]);
   assert.deepEqual(ids({ accountId: "a", folderId: "f1" }), ["n1"]);
+  assert.deepEqual(ids({ accountId: "a", folderId: "none" }), ["n2"], "未分類: live notes in no folder");
+  assert.deepEqual(ids({ accountId: "a", folderId: "none", tag: "idea" }), []);
   assert.deepEqual(ids({ accountId: "a" }), ["n1", "n2"]);
   assert.deepEqual(ids({ accountId: "a", trash: true }), ["n3"]);
   assert.deepEqual(ids({ accountId: "a", archived: true }), ["n4"]);

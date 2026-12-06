@@ -1,4 +1,4 @@
-import { activeFolderId, activeTag, createNote, folders, notes, trashMode } from "../store";
+import { activeFolderId, activeTag, createNote, folders, notes, trashMode, UNFILED } from "../store";
 import { relTime, t } from "../i18n";
 import { leftPane, openNoteInActive, rightPane, dualPane } from "../panes";
 import { commandPaletteOpen, isMobile, noteListCollapsed, setNoteListCollapsed } from "../layout";
@@ -27,7 +27,9 @@ export function NoteList() {
     ? t("trash")
     : activeTag.value
       ? `#${activeTag.value}`
-      : activeFolderId.value
+      : activeFolderId.value === UNFILED
+        ? t("noFolder")
+        : activeFolderId.value
         ? (folders.value.find((f) => f.id === activeFolderId.value)?.name ?? t("notesLabel"))
         : t("allNotes");
 

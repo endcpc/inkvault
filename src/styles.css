@@ -3044,6 +3044,10 @@ textarea {
 .drive-toolbar {
   gap: 8px;
 }
+.drive-up-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
 .drive-crumbs {
   display: flex;
   align-items: center;

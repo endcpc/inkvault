@@ -25,14 +25,14 @@ CodeMirror 6 編輯器、雙欄／分割預覽、大綱、專注與打字機模�
 
 ### 筆記 × 硬碟
 - **附件**：編輯器工具列的 📎 按鈕、貼上、或把檔案拖進編輯器即可上傳。圖片／影片／音訊會直接內嵌，其他檔案插入下載連結。已取消 notetion 原本 5 MB 的附件上限（改用分塊上傳）。
-- 附件存放在硬碟的 **`/筆記附件/<筆記標題 · 筆記 id 前 8 碼>/`**，在硬碟畫面裡看得到、也能管理。
+- 所有筆記的附件都存放在硬碟的同一個資料夾 **`/筆記附件/`**（不會為每則筆記另建資料夾），同名檔案自動改名為「名稱 (2).副檔名」，不會覆蓋；在硬碟畫面裡看得到、也能管理。
 - **穩定的引用方式**：筆記以檔案的永久 id 引用附件——`/api/drive/file/<uid>/<檔名>`。在硬碟中**重新命名、移動、覆寫**（含透過 WebDAV）都不會讓筆記失效。
 - 硬碟會標示「被 N 則筆記使用」，並可列出、跳到那些筆記；**刪除仍被引用的檔案會被拒絕（HTTP 423）**，網頁介面會再次確認後才強制刪除；WebDAV 用戶端則直接收到 423。
 - **公開分享**的筆記會正常顯示附件：分享頁把附件網址改寫成 `/s/<slug>/f/<uid>/…`，只會提供該筆記實際引用的檔案；設有通行碼的分享，輸入通行碼後附件才會載入。（notetion 原本的分享頁其實無法顯示附件，因為附件網址需要登入；現在可以了。）
 
 ### 備份
 - **備份到內建雲端硬碟**：把所有筆記、資料夾、標籤打包成 gzip JSON，存到硬碟的 **`/筆記備份/`**，不需任何設定，保留最新 30 份（`DRIVE_BACKUP_KEEP`），較舊的自動刪除。
-- **預設為手動**：在「備份」視窗按 **立即備份**。也可在同一處把「自動備份」設為 **每日**（cron `17 3 * * *`，即 UTC 03:17）或 **每 6 小時**（cron `0 */6 * * *`）；設回「關閉（僅手動）」即停止自動備份。視窗裡也有開啟備份資料夾的按鈕。
+- **預設為手動**：在「備份」視窗按 **立即備份**。也可在同一處把「自動備份」設為 **每日**（cron `17 3 * * *`，即 UTC 03:17）或 **每週**（cron `17 4 * * 0`，即每週日 UTC 04:17）；設回「關閉（僅手動）」即停止自動備份。視窗裡也有開啟備份資料夾的按鈕。
 - 原本的 **外部 WebDAV／S3 備份**保留為選用功能（需設定 `BACKUP_ENCRYPTION_KEY`）。
 
 ### 同一組帳號密碼
@@ -152,7 +152,7 @@ Inkvault 是 **Worker（含靜態資源）**，不是 Pages 專案，請用 *Wor
    - `ADMIN_PASSWORD`——必填
    - `BACKUP_ENCRYPTION_KEY`——只有外部 WebDAV/S3 備份需要
    - 一般變數 `DRIVE_MAX_FILE_MB`、`DRIVE_BACKUP_KEEP`、`ENABLE_MCP_OAUTH` 請在 `wrangler.jsonc` 的 `vars` 修改（每次部署會重新套用）
-5. **重新部署並驗證**：開 `https://inkvault.<你的子網域>.workers.dev`，檢查 `/api/health`，用 `ADMIN_USERNAME` / `ADMIN_PASSWORD` 登入。Cron 會隨部署自動註冊；內建硬碟備份預設為手動（「備份」視窗按「立即備份」），需要時再於同一處開啟每日或每 6 小時自動備份。
+5. **重新部署並驗證**：開 `https://inkvault.<你的子網域>.workers.dev`，檢查 `/api/health`，用 `ADMIN_USERNAME` / `ADMIN_PASSWORD` 登入。Cron 會隨部署自動註冊；內建硬碟備份預設為手動（「備份」視窗按「立即備份」），需要時再於同一處開啟每日或每週自動備份。
 
 只用控制台建立資料表的替代方式：在 D1 → `inkvault-db` → *Console* 依序貼上 `migrations/` 的每個檔案；在 `inkvault-drive` 貼上 `drive-migrations/0001_drive.sql`。建議還是用上面的 migration 指令（會記錄套用狀態）。
 
@@ -202,7 +202,7 @@ Inkvault is a private Markdown notepad **plus** a cloud drive in one Cloudflare 
 - Notes in D1 `DB` (`inkvault-db`); drive in a separate D1 `DRIVE_DB` (`inkvault-drive`) because each free D1 database caps at 500 MB. No KV.
 - Drive view in the app (switch Notes ⇄ Drive), chunked drag-and-drop uploads, folders, move/rename/copy/delete, previews, grid/list.
 - WebDAV at `/dav/` with HTTP Basic; one login (`ADMIN_USERNAME` / `ADMIN_PASSWORD`) for the web UI, the drive API and WebDAV, with shared per-IP rate limiting.
-- Note attachments (toolbar / paste / drag-drop) go to `/筆記附件/<note>/` and are referenced by stable id (`/api/drive/file/<uid>/<name>`), so renames/moves never break notes; referenced files are flagged and protected from accidental deletion; public shares serve only referenced attachments.
+- Note attachments (toolbar / paste / drag-drop) all go to the one shared `/筆記附件/` folder and are referenced by stable id (`/api/drive/file/<uid>/<name>`), so renames/moves never break notes; referenced files are flagged and protected from accidental deletion; public shares serve only referenced attachments.
 - Notes back up into `/筆記備份/` in the drive (keeps 30). Manual by default ("Back up now" in the Backups dialog); automatic daily or every-6-hours backups can be switched on there. External WebDAV/S3 backups remain optional.
 - Deploy: create both D1 databases + the `embedding-queue` queue, put the ids in `wrangler.jsonc`, apply both migration sets, set the `ADMIN_USERNAME` and `ADMIN_PASSWORD` secrets (no default username; `admin`, `root` etc. are refused), deploy (see the steps above).
 

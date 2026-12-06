@@ -1,7 +1,7 @@
 /** Drive view state (signals) and actions. */
 import { signal } from "@preact/signals";
-import { driveApi, uploadFile, joinPath, type DriveItem } from "./drive-api";
-import { isMobile, mainView, setMobileView } from "./layout";
+import { driveApi, uploadFile, joinPath, parentOf, type DriveItem } from "./drive-api";
+import { isMobile, mainView, mobileView, setMobileView } from "./layout";
 
 const VIEW_KEY = "inkvault.driveView";
 
@@ -74,9 +74,42 @@ export async function refreshDrive(path = driveCwd.value): Promise<void> {
   }
 }
 
-export function navigate(path: string): void {
+const HISTORY_KEY = "inkvaultDrive";
+
+/**
+ * Open a drive folder. Each step into a folder adds a browser-history entry, so the browser's
+ * Back / Forward buttons, the mouse back button and the phone's back gesture walk the folders.
+ */
+export function navigate(path: string, opts: { push?: boolean } = {}): void {
+  const push = opts.push ?? true;
+  if (push && path !== driveCwd.value && typeof history !== "undefined") {
+    if (history.state?.[HISTORY_KEY] === undefined) {
+      // Remember where we came from, so Back from the first sub-folder lands on it.
+      history.replaceState({ ...(history.state ?? {}), [HISTORY_KEY]: driveCwd.value }, "");
+    }
+    history.pushState({ [HISTORY_KEY]: path }, "");
+  }
   driveCwd.value = path;
   void refreshDrive(path);
+}
+
+/** Up one level; returns false at the root. */
+export function navigateUp(): boolean {
+  if (driveCwd.value === "/") return false;
+  navigate(parentOf(driveCwd.value));
+  return true;
+}
+
+export function driveVisible(): boolean {
+  return isMobile.value ? mobileView.value === "drive" : mainView.value === "drive";
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("popstate", (e) => {
+    const target = (e.state as Record<string, unknown> | null)?.[HISTORY_KEY];
+    if (typeof target !== "string" || !driveVisible()) return;
+    if (target !== driveCwd.value) navigate(target, { push: false });
+  });
 }
 
 function patchJob(id: number, patch: Partial<UploadJob>): void {

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { sealJson, openJson, isSealed, SecretNotConfiguredError } from "../worker/crypto-box.ts";
-import { validateBackupConfig, safeHttpsUrl, parseSchedule, cronToSchedules, CRON_DAILY, CRON_EVERY_6H } from "../worker/backup-config.ts";
+import { validateBackupConfig, safeHttpsUrl, parseSchedule, cronToSchedules, CRON_DAILY, CRON_WEEKLY } from "../worker/backup-config.ts";
 import { gzipText } from "../worker/gzip.ts";
 import { gunzipSync } from "node:zlib";
 
@@ -69,13 +69,14 @@ test("validateBackupConfig", () => {
 test("schedule values map onto the cron triggers declared in wrangler.jsonc", () => {
   assert.deepEqual(parseSchedule(""), { ok: true, value: null });
   assert.deepEqual(parseSchedule("daily"), { ok: true, value: "daily" });
-  assert.deepEqual(parseSchedule("6h"), { ok: true, value: "6h" });
+  assert.deepEqual(parseSchedule("weekly"), { ok: true, value: "weekly" });
   assert.deepEqual(parseSchedule("0 3 * * *"), { ok: false });
+  assert.deepEqual(parseSchedule("6h"), { ok: false }); // dropped: daily / weekly only
   assert.deepEqual(cronToSchedules(CRON_DAILY), ["daily"]);
-  assert.deepEqual(cronToSchedules(CRON_EVERY_6H), ["6h"]);
+  assert.deepEqual(cronToSchedules(CRON_WEEKLY), ["weekly"]);
   assert.deepEqual(cronToSchedules("* * * * *"), []);
   const wrangler = readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8");
-  assert.ok(wrangler.includes(`"${CRON_DAILY}"`) && wrangler.includes(`"${CRON_EVERY_6H}"`), "constants drifted from wrangler.jsonc");
+  assert.ok(wrangler.includes(`"${CRON_DAILY}"`) && wrangler.includes(`"${CRON_WEEKLY}"`), "constants drifted from wrangler.jsonc");
 });
 
 test("gzip output is a valid gzip of the input", async () => {

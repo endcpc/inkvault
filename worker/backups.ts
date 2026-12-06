@@ -231,7 +231,7 @@ backupRoutes.delete("/configs/:id", async (c) => {
   return c.json({ ok: true });
 });
 
-// PATCH /api/backups/configs/:id  {enabled?: boolean, schedule?: "daily"|"6h"|null}
+// PATCH /api/backups/configs/:id  {enabled?: boolean, schedule?: "daily"|"weekly"|null}
 backupRoutes.patch("/configs/:id", async (c) => {
   const accountId = c.get("account").id;
   const id = c.req.param("id");

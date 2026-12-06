@@ -35,7 +35,7 @@ test("cron: manual by default, opt-in daily schedule backs up and keeps the newe
   assert.deepEqual(cronToSchedules(CRON_DAILY), ["daily"]);
   // default (manual): cron does nothing, even for accounts whose config row was never created
   await runScheduledBackups(env as any, ["daily"]);
-  await runScheduledBackups(env as any, ["6h"]);
+  await runScheduledBackups(env as any, ["weekly"]);
   assert.equal((env.DB as any).sql.prepare("SELECT COUNT(*) AS n FROM backup_history").get().n, 0);
   await json(env, cookie0, "GET", "/api/backups/configs"); // creates the built-in row (manual)
   await runScheduledBackups(env as any, ["daily"]);
@@ -44,7 +44,7 @@ test("cron: manual by default, opt-in daily schedule backs up and keeps the newe
   const did = (env.DB as any).sql.prepare("SELECT id FROM backup_configs WHERE type='drive'").get().id;
   const on = await json(env, cookie0, "PATCH", `/api/backups/configs/${did}`, { enabled: true, schedule: "daily" });
   assert.equal(on.data.config.schedule, "daily");
-  await runScheduledBackups(env as any, ["6h"]); // other trigger: skipped
+  await runScheduledBackups(env as any, ["weekly"]); // other trigger: skipped
   assert.equal((env.DB as any).sql.prepare("SELECT COUNT(*) AS n FROM backup_history").get().n, 0);
   for (let i = 0; i < 5; i++) {
     await runScheduledBackups(env as any, ["daily"]);

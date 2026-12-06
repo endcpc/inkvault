@@ -10,7 +10,7 @@
  *   GET  /node/:uid                  → metadata + the notes that reference it
  *   POST /mkdir      {path}
  *   POST /upload-init   {path,size,mime}            → {id}
- *   POST /attach-init   {note_id,name,size,mime}    → {id,path}   (into /筆記附件/<note>/)
+ *   POST /attach-init   {note_id,name,size,mime}    → {id,path}   (into /筆記附件/, one shared folder)
  *   POST /upload-piece?id=&seq=  (binary body ≤ 4 MiB)
  *   POST /upload-finish {id,size}                   → {uid,url,path,name,mime,size}
  *   POST /upload-abort  {id}
@@ -72,12 +72,6 @@ export function itemDto(row: store.NodeRow & { refs?: number }) {
     created_at: row.created_at,
     updated_at: row.updated_at,
   };
-}
-
-/** Folder name for a note's attachments: readable title + short id (id keeps it unique & stable). */
-export function attachFolderName(noteId: string, title: string | null | undefined): string {
-  const t = store.safeFileName((title ?? "").replace(/\s+/g, " ").trim().slice(0, 40), "未命名筆記");
-  return `${t} · ${noteId.replace(/-/g, "").slice(0, 8)}`;
 }
 
 // ── Reads ───────────────────────────────────────────────────────────────────
@@ -142,25 +136,24 @@ driveRoutes.post("/upload-init", async (c) => {
   return c.json({ ok: true, id, path });
 });
 
-/** Note attachment: the server picks /筆記附件/<note title · id>/<free name>. */
+/**
+ * Note attachment: every note's uploads go straight into the one shared /筆記附件/ folder (no
+ * per-note sub-folders). A clashing name gets a free variant ("photo (2).png"); notes link by
+ * stable uid, so the file's name and place never matter to the note.
+ */
 driveRoutes.post("/attach-init", async (c) => {
   const body = await readJson(c);
   const noteId = typeof body.note_id === "string" ? body.note_id : "";
   if (!noteId) return c.json({ error: "note_id_required" }, 400);
-  const note = await c.env.DB.prepare(`SELECT id, title FROM notes WHERE id = ?1 AND account_id = ?2`)
+  const note = await c.env.DB.prepare(`SELECT id FROM notes WHERE id = ?1 AND account_id = ?2`)
     .bind(noteId, c.get("account").id)
-    .first<{ id: string; title: string }>();
+    .first<{ id: string }>();
   if (!note) return c.json({ error: "note_not_found" }, 404);
   const name = store.safeFileName(typeof body.name === "string" ? body.name : "", "file");
   const size = Number(body.size) || 0;
   const d = db(c);
-  // Reuse the note's folder if it already exists under an older title (matched by the id suffix).
-  const suffix = ` · ${noteId.replace(/-/g, "").slice(0, 8)}`;
   await store.mkdirp(d, ATTACH_DIR);
-  const existing = (await store.listChildren(d, ATTACH_DIR)).find((n) => n.is_folder && n.name.endsWith(suffix));
-  const folder = existing ? existing.path : store.joinPath(ATTACH_DIR, attachFolderName(noteId, note.title));
-  await store.mkdirp(d, folder);
-  const path = await store.uniqueChildPath(d, folder, name);
+  const path = await store.uniqueChildPath(d, ATTACH_DIR, name);
   const id = await store.initUpload(d, path, typeof body.mime === "string" ? body.mime : undefined, size, store.maxFileSize(c.env as DriveEnv));
   return c.json({ ok: true, id, path });
 });
