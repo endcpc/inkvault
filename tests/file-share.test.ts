@@ -11,7 +11,7 @@ async function putFile(env: ReturnType<typeof makeEnv>, path: string, body: stri
   assert.ok(r.status === 201 || r.status === 204, `PUT ${path} -> ${r.status}`);
 }
 
-test("file share: open link (no password, no expiry), landing page, raw bytes, rename-safe, stop sharing", async () => {
+test("file share: open link (no password, no expiry), direct link (no landing page), rename-safe, stop sharing", async () => {
   const env = makeEnv();
   const cookie = await login(env);
   await putFile(env, "/報告.txt", "hello 墨庫");
@@ -20,18 +20,22 @@ test("file share: open link (no password, no expiry), landing page, raw bytes, r
   const made = await json(env, cookie, "POST", "/api/drive/share", { path: "/報告.txt" });
   assert.equal(made.status, 201);
   const s = made.data.share;
-  assert.match(s.url, /^\/d\/[0-9a-f]{24}$/);
+  assert.match(s.url, /^\/d\/[0-9a-f]{24}\/%E5%A0%B1%E5%91%8A\.txt$/);
   assert.equal(s.has_passphrase, false);
   assert.equal(s.expires_at, null);
 
-  // public, no cookie: browsers get a page, other clients the file itself
+  // public, no cookie: always the file itself, even for a browser (no landing page)
   const page = await req(env, s.url, { headers: { accept: "text/html" } });
   assert.equal(page.status, 200);
-  const html = await page.text();
-  assert.ok(html.includes("報告.txt") && html.includes("?dl=1"));
-  const raw = await req(env, s.url);
-  assert.equal(await raw.text(), "hello 墨庫");
-  const dl = await req(env, `${s.url}/raw/x?dl=1`);
+  assert.match(page.headers.get("content-type") ?? "", /^text\/plain/);
+  assert.match(page.headers.get("content-disposition") ?? "", /^inline/);
+  assert.equal(await page.text(), "hello 墨庫");
+  const short = await req(env, `/d/${s.slug}`);
+  assert.equal(await short.text(), "hello 墨庫");
+  const part = await req(env, s.url, { headers: { range: "bytes=0-4" } });
+  assert.equal(part.status, 206);
+  assert.equal(await part.text(), "hello");
+  const dl = await req(env, `${s.url}?dl=1`);
   assert.match(dl.headers.get("content-disposition") ?? "", /^attachment/);
 
   // rename keeps the link
@@ -39,9 +43,11 @@ test("file share: open link (no password, no expiry), landing page, raw bytes, r
   assert.equal(await (await req(env, s.url)).text(), "hello 墨庫");
   const list = await json(env, cookie, "GET", "/api/drive/shares");
   assert.equal(list.data.shares[0].path, "/新名字.txt");
+  assert.ok(list.data.shares[0].url.endsWith("/%E6%96%B0%E5%90%8D%E5%AD%97.txt")); // url follows the new name
 
   // other drive files are not reachable through the link
-  assert.equal((await req(env, `${s.url}/../x`)).status, 404);
+  assert.equal((await req(env, `/d/${s.slug}/../../dav/`)).status, 401); // can't climb out of the link
+  assert.equal(await (await req(env, `/d/${s.slug}/anything-else.txt`)).text(), "hello 墨庫"); // name part is cosmetic
 
   // stop sharing
   assert.equal((await json(env, cookie, "POST", "/api/drive/unshare", { path: "/新名字.txt" })).status, 200);
@@ -62,14 +68,23 @@ test("file share: optional password and expiry", async () => {
   assert.ok(s.expires_at > Date.now());
 
   assert.equal((await req(env, s.url)).status, 401);
-  assert.equal((await req(env, `${s.url}/raw`)).status, 401);
-  const form = (pass: string) =>
-    req(env, s.url, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", accept: "text/html" }, body: `passphrase=${pass}` });
+  const gate = await req(env, s.url, { headers: { accept: "text/html" } });
+  assert.equal(gate.status, 401);
+  assert.ok((await gate.text()).includes('name="passphrase"'));
+  const form = (pass: string, next = s.url) =>
+    req(env, `/d/${s.slug}`, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded", accept: "text/html" },
+      body: `passphrase=${pass}&next=${encodeURIComponent(next)}`,
+    });
   assert.equal((await form("wrong")).status, 401);
   const ok = await form("pw-123");
   assert.equal(ok.status, 303);
+  assert.equal(ok.headers.get("location"), s.url); // back to the file itself
   const c = (ok.headers.get("set-cookie") ?? "").split(";")[0];
-  assert.equal(await (await req(env, `${s.url}/raw`, { headers: { cookie: c } })).text(), "top");
+  assert.equal(await (await req(env, s.url, { headers: { cookie: c } })).text(), "top");
+  // the return target can never leave this link
+  assert.equal((await form("pw-123", "https://evil.example/")).headers.get("location"), `/d/${s.slug}`);
 
   // re-sharing replaces the link (old one dies) and can drop the password
   const s2 = (await json(env, cookie, "POST", "/api/drive/share", { path: "/secret.txt" })).data.share;

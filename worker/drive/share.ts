@@ -7,10 +7,12 @@
  *     POST /unshare {path}                             → {ok}
  *     GET  /shares                                     → every live link with its file
  *
- *   Public (no auth, /d/*):
- *     GET  /d/:slug               browsers: a small page (preview + download); other clients: the file
- *     POST /d/:slug               password form → sets a cookie for this link, redirects back
- *     GET  /d/:slug/raw[/:name]   the bytes (inline; ?dl=1 forces a download; Range supported)
+ *   Public (no auth, /d/*) — every URL is a direct link to the file itself (no landing page):
+ *     GET  /d/:slug/:name         the bytes, inline (embed in Markdown: ![](…)); ?dl=1 forces a download;
+ *                                 Range supported. The name part is cosmetic (the link survives renames).
+ *     GET  /d/:slug               same file
+ *     POST /d/:slug               only for password-protected links: the form sets a cookie, then redirects
+ *                                 back to the file. (A protected link cannot be embedded elsewhere.)
  *
  * Only the one shared file is reachable through a link, never its folder or other files.
  * Password and expiry are optional. Password attempts share the per-IP lockout used by sign-in.
@@ -41,15 +43,16 @@ const hashPass = (slug: string, pass: string) => sha256Hex(`file-share:${slug}:$
 const proofOf = (slug: string, hash: string) => sha256Hex(`file-share-proof:${slug}:${hash}`);
 const cookieName = (slug: string) => `iv_fshare_${slug}`;
 
-export function fileShareUrl(slug: string): string {
-  return `/d/${slug}`;
+/** Direct link to the shared file; the trailing name lets players / Markdown see the extension. */
+export function fileShareUrl(slug: string, name: string): string {
+  return `/d/${slug}/${encodeURIComponent(name)}`;
 }
 
-function dto(row: FileShareRow) {
+function dto(row: FileShareRow, name: string) {
   return {
     id: row.id,
     slug: row.slug,
-    url: fileShareUrl(row.slug),
+    url: fileShareUrl(row.slug, name),
     has_passphrase: !!row.passphrase_hash,
     expires_at: row.expires_at,
     download_count: row.download_count,
@@ -75,7 +78,7 @@ export function mountShareRoutes(r: Hono<AppEnv>): void {
     const d = driveDb(c);
     const node = await fileAt(d, c.req.query("path"));
     const row = await d.prepare(`SELECT * FROM file_shares WHERE uid = ?1`).bind(node.uid).first<FileShareRow>();
-    return c.json({ share: row ? dto(row) : null });
+    return c.json({ share: row ? dto(row, node.name) : null });
   });
 
   r.post("/share", async (c) => {
@@ -102,7 +105,7 @@ export function mountShareRoutes(r: Hono<AppEnv>): void {
       .bind(newId(), node.uid, slug, hash, expiresAt, ts)
       .run();
     const row = await d.prepare(`SELECT * FROM file_shares WHERE uid = ?1`).bind(node.uid).first<FileShareRow>();
-    return c.json({ share: dto(row!) }, 201);
+    return c.json({ share: dto(row!, node.name) }, 201);
   });
 
   r.post("/unshare", async (c) => {
@@ -123,7 +126,7 @@ export function mountShareRoutes(r: Hono<AppEnv>): void {
           ORDER BY s.created_at DESC LIMIT 500`,
       )
       .all<FileShareRow & { path: string; name: string; size: number }>();
-    return c.json({ shares: (results ?? []).map((r) => ({ ...dto(r), path: r.path, name: r.name, size: r.size })) });
+    return c.json({ shares: (results ?? []).map((r) => ({ ...dto(r, r.name), path: r.path, name: r.name, size: r.size })) });
   });
 }
 
@@ -154,8 +157,9 @@ async function unlocked(c: Ctx, share: FileShareRow): Promise<boolean> {
   return !!proof && proof === (await proofOf(share.slug, share.passphrase_hash));
 }
 
-function passForm(slug: string, error = ""): string {
+function passForm(slug: string, next: string, error = ""): string {
   return `<form class="passform" method="POST" action="/d/${slug}">
+    <input type="hidden" name="next" value="${escapeHtml(next)}">
     <h1>🔒 受保護的檔案</h1>
     <p class="meta">請輸入分享密碼。</p>
     ${error ? `<div class="err">${escapeHtml(error)}</div>` : ""}
@@ -168,66 +172,47 @@ function wantsHtml(c: Ctx): boolean {
   return (c.req.header("Accept") ?? "").includes("text/html");
 }
 
-function fmtSize(n: number): string {
-  if (n < 1024) return `${n} B`;
-  const u = ["KB", "MB", "GB"];
-  let v = n / 1024;
-  let i = 0;
-  while (v >= 1024 && i < u.length - 1) {
-    v /= 1024;
-    i++;
-  }
-  return `${v.toFixed(v < 10 ? 1 : 0)} ${u[i]}`;
-}
-
-function landing(share: FileShareRow, node: store.NodeRow): string {
-  const name = node.name;
-  const raw = `/d/${share.slug}/raw/${encodeURIComponent(name)}`;
-  const mime = node.mime || "";
-  let preview = "";
-  if (/^image\//.test(mime) && !mime.includes("svg")) preview = `<img src="${raw}" alt="${escapeHtml(name)}">`;
-  else if (/^video\//.test(mime)) preview = `<video src="${raw}" controls preload="metadata"></video>`;
-  else if (/^audio\//.test(mime)) preview = `<audio src="${raw}" controls preload="metadata"></audio>`;
-  return `<header><h1>${escapeHtml(name)}</h1><div class="meta">${fmtSize(node.size)} · 透過 Inkvault 墨庫分享${
-    share.expires_at ? ` · ${new Date(share.expires_at).toISOString().slice(0, 10)} 到期` : ""
-  }</div></header>
-  <div class="content">${preview}
-    <p><a href="${raw}?dl=1" style="display:inline-block;padding:10px 22px;border-radius:8px;background:#4f6df5;color:#fff;text-decoration:none">下載</a></p>
-  </div>`;
-}
-
 function notFound(c: Ctx, r: { status: 404 | 410; msg: string }) {
   if (wantsHtml(c)) return c.html(renderSharePage("Inkvault", `<header><h1>${escapeHtml(r.msg)}</h1></header>`), r.status);
   return c.json({ error: r.status === 410 ? "expired" : "not_found" }, r.status);
 }
 
-publicFileShareRoutes.get("/:slug", async (c) => {
-  const r = await resolve(c.env, c.req.param("slug"));
+/** Same-link return target after the password form (never another path). */
+function safeNext(slug: string, next: unknown): string {
+  return typeof next === "string" && next.startsWith(`/d/${slug}/`) && !next.includes("..") && !next.includes("//")
+    ? next
+    : `/d/${slug}`;
+}
+
+async function fileRoute(c: Ctx) {
+  const r = await resolve(c.env, c.req.param("slug") ?? "");
   if (!r.ok) return notFound(c, r);
   if (!(await unlocked(c, r.share))) {
-    if (wantsHtml(c)) return c.html(renderSharePage("受保護的檔案", passForm(r.share.slug)), 401);
+    if (wantsHtml(c)) return c.html(renderSharePage("受保護的檔案", passForm(r.share.slug, new URL(c.req.url).pathname)), 401);
     return c.json({ error: "passphrase_required" }, 401);
   }
-  if (wantsHtml(c)) return c.html(renderSharePage(r.node.name, landing(r.share, r.node)));
   return serveShared(c, r.share, r.node, r.db);
-});
+}
+publicFileShareRoutes.on(["GET", "HEAD"], "/:slug", fileRoute);
+publicFileShareRoutes.on(["GET", "HEAD"], "/:slug/*", fileRoute);
 
 publicFileShareRoutes.post("/:slug", async (c) => {
   const r = await resolve(c.env, c.req.param("slug"));
   if (!r.ok) return notFound(c, r);
-  if (!r.share.passphrase_hash) return c.redirect(`/d/${r.share.slug}`, 303);
+  const form = await c.req.parseBody().catch(() => ({}) as Record<string, unknown>);
+  const next = safeNext(r.share.slug, form.next);
+  if (!r.share.passphrase_hash) return c.redirect(next, 303);
   const ip = `fshare:${clientIp(c.req.raw)}`;
   const ts = now();
   const wait = await loginRetryAfter(c.env.DB, ip, ts);
   if (wait > 0) {
     c.header("Retry-After", String(wait));
-    return c.html(renderSharePage("受保護的檔案", passForm(r.share.slug, `嘗試次數過多，請 ${Math.ceil(wait / 60)} 分鐘後再試。`)), 429);
+    return c.html(renderSharePage("受保護的檔案", passForm(r.share.slug, next, `嘗試次數過多，請 ${Math.ceil(wait / 60)} 分鐘後再試。`)), 429);
   }
-  const form = await c.req.parseBody().catch(() => ({}) as Record<string, unknown>);
   const pass = typeof form.passphrase === "string" ? form.passphrase.trim() : "";
   if (!pass || (await hashPass(r.share.slug, pass)) !== r.share.passphrase_hash) {
     await recordLoginFailure(c.env.DB, ip, ts);
-    return c.html(renderSharePage("受保護的檔案", passForm(r.share.slug, "密碼錯誤，請再試一次。")), 401);
+    return c.html(renderSharePage("受保護的檔案", passForm(r.share.slug, next, "密碼錯誤，請再試一次。")), 401);
   }
   await clearLoginFailures(c.env.DB, ip);
   const secure = new URL(c.req.url).protocol === "https:" ? "; Secure" : "";
@@ -235,17 +220,8 @@ publicFileShareRoutes.post("/:slug", async (c) => {
     "Set-Cookie",
     `${cookieName(r.share.slug)}=${await proofOf(r.share.slug, r.share.passphrase_hash)}; Path=/d/${r.share.slug}; HttpOnly; SameSite=Lax; Max-Age=86400${secure}`,
   );
-  return c.redirect(`/d/${r.share.slug}`, 303);
+  return c.redirect(next, 303);
 });
-
-async function rawRoute(c: Ctx) {
-  const r = await resolve(c.env, c.req.param("slug") ?? "");
-  if (!r.ok) return notFound(c, r);
-  if (!(await unlocked(c, r.share))) return c.json({ error: "passphrase_required" }, 401);
-  return serveShared(c, r.share, r.node, r.db);
-}
-publicFileShareRoutes.on(["GET", "HEAD"], "/:slug/raw", rawRoute);
-publicFileShareRoutes.on(["GET", "HEAD"], "/:slug/raw/:name", rawRoute);
 
 function serveShared(c: Ctx, share: FileShareRow, node: store.NodeRow, db: D1Database): Response {
   const range = c.req.header("Range");

@@ -21,7 +21,7 @@ CodeMirror 6 編輯器、雙欄／分割預覽、大綱、專注與打字機模�
 - 拖放上傳、多檔上傳、**分塊上傳**（每塊 4 MiB、顯示進度、自動重試），單檔上限預設 50 MB（`DRIVE_MAX_FILE_MB`）。
 - 資料夾、重新命名、移動、複製、刪除；格狀／清單檢視；圖片、影片、音訊、文字檔預覽。
 - 下載採串流輸出並支援 HTTP Range（影片可拖曳進度），不會把整個檔案載入記憶體。
-- **分享檔案**：在檔案詳情按「建立連結」得到公開網址 `/d/<代碼>`；**密碼與到期日都是選填**（可都不設）。瀏覽器開啟會看到檔名、預覽（圖片／影片／音訊）與下載鈕，其他程式直接拿到檔案；改名或移動不影響連結，「停止分享」或刪檔後連結即失效；只會公開這一個檔案。密碼輸入錯誤與登入共用每 IP 鎖定。
+- **分享檔案**：在檔案詳情按「建立連結」得到**直鏈** `/d/<代碼>/<檔名>`，開啟就是檔案本身（沒有中間頁），可直接放進 Markdown：圖片、影片、音訊會直接顯示，影片可拖進度（支援 Range），加 `?dl=1` 則強制下載。面板有「複製」與「複製 Markdown」。**密碼與到期日都是選填**；設了密碼的連結在瀏覽器會先要求輸入密碼，因此無法嵌入其他網頁。改名或移動不影響連結，「停止分享」或刪檔後連結即失效；只會公開這一個檔案，HTML／SVG 等可能執行程式的檔案一律以下載方式提供。
 - **WebDAV 伺服器** `/dav/`：OPTIONS、PROPFIND、PROPPATCH、GET、HEAD、PUT、MKCOL、DELETE、MOVE、COPY、LOCK、UNLOCK。
 
 ### 筆記 × 硬碟
@@ -67,7 +67,7 @@ CodeMirror 6 編輯器、雙欄／分割預覽、大綱、專注與打字機模�
 | `/dav/*` | WebDAV（HTTP Basic） |
 | `/api/backups/run-drive`、`PATCH /api/backups/configs/:id` | 立即備份到硬碟／開關備份 |
 | `/s/:slug`、`/s/:slug/f/:uid/:name` | 公開分享頁與其附件 |
-| `/d/:slug`、`/d/:slug/raw/:name` | 公開分享的硬碟檔案（`/api/drive/share`、`/unshare`、`/shares` 管理） |
+| `/d/:slug/:name`、`/d/:slug` | 公開分享的硬碟檔案（直鏈）（`/api/drive/share`、`/unshare`、`/shares` 管理） |
 
 ### 免費方案限制的對應
 - 每次請求 10 ms CPU、50 次 D1 查詢、請求大小上限：上傳一律分塊（每塊 4 MiB＝8 列 × 512 KiB，一個 batch 寫入）；下載每次查詢讀 4 個區塊並串流輸出；WebDAV PUT 以串流方式邊讀邊寫入區塊。
@@ -207,7 +207,7 @@ Inkvault is a private Markdown notepad **plus** a cloud drive in one Cloudflare 
 - Drive view in the app (switch Notes ⇄ Drive), chunked drag-and-drop uploads, folders, move/rename/copy/delete, previews, grid/list.
 - WebDAV at `/dav/` with HTTP Basic; one login (`ADMIN_USERNAME` / `ADMIN_PASSWORD`) for the web UI, the drive API and WebDAV, with shared per-IP rate limiting.
 - Note attachments (toolbar / paste / drag-drop) all go to the one shared `/筆記附件/` folder and are referenced by stable id (`/api/drive/file/<uid>/<name>`), so renames/moves never break notes; referenced files are flagged and protected from accidental deletion; public shares serve only referenced attachments.
-- Share a drive file as a public link `/d/<slug>` (password and expiry both optional; rename-safe; stop sharing any time).
+- Share a drive file as a direct link `/d/<slug>/<name>` that embeds in Markdown (password and expiry both optional; rename-safe; stop sharing any time).
 - Notes with no folder are listed under 「未分類」 (Uncategorized).
 - Notes back up into `/筆記備份/` in the drive (keeps 30). Manual by default ("Back up now" in the Backups dialog); automatic daily or weekly backups can be switched on there. External WebDAV/S3 backups remain optional.
 - Deploy: create both D1 databases + the `embedding-queue` queue, put the ids in `wrangler.jsonc`, apply both migration sets, set the `ADMIN_USERNAME` and `ADMIN_PASSWORD` secrets (no default username; `admin`, `root` etc. are refused), deploy (see the steps above).

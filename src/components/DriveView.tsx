@@ -17,7 +17,7 @@ import {
   showNotes,
   uploadToDrive,
 } from "../drive-store";
-import { driveApi, formatBytes, isTextLike, joinPath, kindOf, parentOf, type DriveItem, type FileShare } from "../drive-api";
+import { attachmentMarkdown, driveApi, formatBytes, isTextLike, joinPath, kindOf, parentOf, type DriveItem, type FileShare } from "../drive-api";
 import { openNoteInActive } from "../panes";
 import { isMobile, setMobileView } from "../layout";
 
@@ -63,12 +63,12 @@ function FolderPicker(props: { title: string; exclude?: string; onPick: (folder:
 }
 
 /** Public link for one file: password and expiry both optional; copy; stop sharing. */
-function SharePanel(props: { path: string }) {
+function SharePanel(props: { path: string; name: string; mime?: string | null }) {
   const [share, setShare] = useState<FileShare | null | undefined>(undefined);
   const [pass, setPass] = useState("");
   const [days, setDays] = useState("");
   const [busy, setBusy] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"" | "url" | "md">("");
 
   useEffect(() => {
     void driveApi.getShare(props.path).then((r) => setShare(r.share)).catch(() => setShare(null));
@@ -102,13 +102,17 @@ function SharePanel(props: { path: string }) {
     });
   };
 
-  async function copy() {
+  // Direct link: embeds as-is in Markdown (images / video / audio show inline, other files as a link).
+  const markdown = share ? attachmentMarkdown({ url: fullUrl, name: props.name, mime: props.mime ?? "" }) : "";
+
+  async function copy(what: "url" | "md") {
+    const text = what === "md" ? markdown : fullUrl;
     try {
-      await navigator.clipboard.writeText(fullUrl);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
+      await navigator.clipboard.writeText(text);
+      setCopied(what);
+      setTimeout(() => setCopied(""), 1500);
     } catch {
-      prompt(t("driveShareCopyPrompt"), fullUrl);
+      prompt(t("driveShareCopyPrompt"), text);
     }
   }
 
@@ -120,7 +124,7 @@ function SharePanel(props: { path: string }) {
         <>
           <div class="drive-share-row">
             <input class="drive-share-url" readOnly value={fullUrl} onFocus={(e) => e.currentTarget.select()} />
-            <button class="btn small primary" onClick={() => void copy()}>{copied ? t("driveShareCopied") : t("driveShareCopy")}</button>
+            <button class="btn small primary" onClick={() => void copy("url")}>{copied === "url" ? t("driveShareCopied") : t("driveShareCopy")}</button>
           </div>
           <div class="hint">
             {share.has_passphrase ? t("driveShareProtected") : t("driveShareOpen")}
@@ -130,6 +134,11 @@ function SharePanel(props: { path: string }) {
             {t("driveShareDownloads", { n: share.download_count })}
           </div>
           <div class="drive-share-row">
+            {!share.has_passphrase && (
+              <button class="btn small" onClick={() => void copy("md")}>
+                {copied === "md" ? t("driveShareCopied") : t("driveShareCopyMd")}
+              </button>
+            )}
             <button class="btn small danger" disabled={busy} onClick={stop}>{t("driveShareStop")}</button>
           </div>
         </>
@@ -255,7 +264,7 @@ function ItemSheet(props: { item: DriveItem; onClose: () => void; onChanged: () 
           <button class="btn small" onClick={() => setPicker("copy")}><Icon name="copy" size={15} /> {t("driveCopy")}</button>
           <button class="btn small danger" onClick={remove}><Icon name="trash" size={15} /> {t("driveDelete")}</button>
         </div>
-        {item.type === "file" && <SharePanel path={item.path} />}
+        {item.type === "file" && <SharePanel path={item.path} name={item.name} mime={item.mime} />}
         {item.type === "file" && (
           <div class="drive-refs">
             <h3>{t("driveRefsTitle")}</h3>
