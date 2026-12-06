@@ -1,0 +1,27 @@
+# Inkvault — local development secrets (wrangler / Cloudflare Vite plugin reads `.dev.vars`).
+#
+# Copy this file to `.dev.vars` (gitignored) and change the values:
+#   cp .dev.vars.example .dev.vars
+#
+# For production deploys set the secret instead:
+#   npx wrangler secret put ADMIN_PASSWORD
+#
+# The sole admin account. Open registration is disabled by design;
+# whoever matches these credentials becomes (and creates, on first login) the admin account.
+# The SAME username / password is used for the web UI (notes + drive) and for WebDAV (/dav, HTTP Basic).
+ADMIN_USERNAME=admin
+ADMIN_PASSWORD=change-me
+
+# Encrypts EXTERNAL WebDAV / S3 backup credentials stored in D1 (AES-256-GCM). Only needed for those optional
+# external backups — the built-in daily backup into the drive (/筆記備份/) needs nothing.
+# Generate:  openssl rand -base64 48      Production:  npx wrangler secret put BACKUP_ENCRYPTION_KEY
+# Keep a copy somewhere safe: if it is lost or changed, saved backup configs can no longer be decrypted
+# (delete and re-create them).
+BACKUP_ENCRYPTION_KEY=replace-with-a-long-random-string-at-least-32-chars
+
+# Optional chat bots for to-do reminders (see README "To-dos, reminders & chat bots"). Leave unset to keep them off.
+# TELEGRAM_BOT_TOKEN=123456:ABC...
+# TELEGRAM_WEBHOOK_SECRET=random-string-A-Za-z0-9_-
+# SLACK_SIGNING_SECRET=...
+# SLACK_BOT_TOKEN=xoxb-...
+# SLACK_WEBHOOK_URL=https://hooks.slack.com/services/...

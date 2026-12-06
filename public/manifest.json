@@ -1,0 +1,17 @@
+{
+  "name": "Inkvault 墨庫",
+  "short_name": "墨庫",
+  "description": "私人 Markdown 筆記＋雲端硬碟（Cloudflare Workers，D1 儲存、WebDAV）",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0f1115",
+  "theme_color": "#4f6df5",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

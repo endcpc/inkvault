@@ -1,0 +1,84 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "inkvault",
+  "compatibility_date": "2026-10-24",
+  "main": "./worker/index.ts",
+  "upload_source_maps": true,
+
+  // Assets: `directory` is injected automatically by the Cloudflare Vite plugin
+  // at build time (do not set it here). SPA fallback + Worker-first API routes.
+  "assets": {
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/dav", "/dav/*", "/s/*", "/oauth/*", "/mcp", "/mcp/*", "/sync/*", "/.well-known/*"]
+  },
+
+  // Non-secret configuration. ADMIN_PASSWORD is a secret:
+  //   local  -> .dev.vars
+  //   remote -> npx wrangler secret put ADMIN_PASSWORD
+  "vars": {
+    "ADMIN_USERNAME": "admin",
+    "APP_VERSION": "0.1.0",
+    // MCP / OAuth / API-key endpoints are disabled unless this is "true".
+    "ENABLE_MCP_OAUTH": "false",
+    // Drive: largest single file in MB (chunked uploads; downloads are streamed). Keep <= 100.
+    "DRIVE_MAX_FILE_MB": "50",
+    // Built-in note backups into /筆記備份/ in the drive: how many snapshots to keep.
+    "DRIVE_BACKUP_KEEP": "30"
+    // Chat bots (optional, all secrets — set with `npx wrangler secret put <NAME>`):
+    //   TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET          → Telegram bot + reminders
+    //   SLACK_SIGNING_SECRET (+ SLACK_BOT_TOKEN)             → Slack "/inkvault" command + reminders
+    //   SLACK_WEBHOOK_URL                                    → Slack reminders only (incoming webhook)
+  },
+
+  // Two D1 databases: each D1 database on the Free plan is capped at 500 MB, so notes and the
+  // drive's file chunks are kept apart (notes never compete with big files for space).
+  "d1_databases": [
+    {
+      // Notes, folders, tags, settings, sessions, shares, backup configs …
+      "binding": "DB",
+      "database_name": "inkvault-db",
+      // TODO(deploy): replace with the real id — `npx wrangler d1 create inkvault-db`
+      "database_id": "00000000-0000-0000-0000-000000000001",
+      "migrations_dir": "migrations"
+    },
+    {
+      // Cloud drive: nodes + 512 KiB chunks + note→file references (WebDAV /dav and /api/drive).
+      "binding": "DRIVE_DB",
+      "database_name": "inkvault-drive",
+      // TODO(deploy): replace with the real id — `npx wrangler d1 create inkvault-drive`
+      "database_id": "00000000-0000-0000-0000-000000000002",
+      "migrations_dir": "drive-migrations"
+    }
+  ],
+
+  // Workers AI binding (optional — if not configured, AI features are skipped).
+  "ai": {
+    "binding": "AI"
+  },
+
+  // Queue for background embedding generation.
+  "queues": {
+    "producers": [{ "name": "embedding-queue", "binding": "EMBEDDING_QUEUE" }],
+    "consumers": [{ "queue": "embedding-queue", "max_batch_size": 10, "max_retries": 3 }]
+  },
+
+  "durable_objects": {
+    "bindings": [
+      { "name": "SYNC_HUB", "class_name": "SyncHub" },
+      { "name": "CREDENTIAL_VAULT", "class_name": "CredentialVault" }
+    ]
+  },
+  // SQLite-backed classes (required on the Workers Free plan)
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["SyncHub", "CredentialVault"] }
+  ],
+
+  "triggers": {
+    // "* * * * *" = to-do reminders (worker/reminders.ts CRON_REMINDERS); the others = cleanup + backups.
+    "crons": ["17 3 * * *", "0 */6 * * *", "* * * * *"]
+  },
+
+  "observability": {
+    "enabled": true
+  }
+}
