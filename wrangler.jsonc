@@ -38,7 +38,7 @@
       "binding": "DB",
       "database_name": "inkvault-db",
       // TODO(deploy): replace with the real id — `npx wrangler d1 create inkvault-db`
-      "database_id": "00000000-0000-0000-0000-000000000001",
+      "database_id": "07768a19-5359-4101-8cc5-d84e7706771b",
       "migrations_dir": "migrations"
     },
     {
@@ -46,7 +46,7 @@
       "binding": "DRIVE_DB",
       "database_name": "inkvault-drive",
       // TODO(deploy): replace with the real id — `npx wrangler d1 create inkvault-drive`
-      "database_id": "00000000-0000-0000-0000-000000000002",
+      "database_id": "12188266-b8ca-4fc0-8937-c852642ab4eb",
       "migrations_dir": "drive-migrations"
     }
   ],
@@ -75,7 +75,7 @@
 
   "triggers": {
     // "* * * * *" = to-do reminders (worker/reminders.ts CRON_REMINDERS); the others = cleanup + backups.
-    "crons": ["17 3 * * *", "17 4 * * 0", "* * * * *"]
+    "crons": ["17 3 * * *", "17 4 * * 1", "* * * * *"]
   },
 
   "observability": {
