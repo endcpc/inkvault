@@ -19,7 +19,7 @@
   "vars": {
     "APP_VERSION": "0.1.0",
     // MCP / OAuth / API-key endpoints are disabled unless this is "true".
-    "ENABLE_MCP_OAUTH": "false",
+    "ENABLE_MCP_OAUTH": "true",
     // Drive: largest single file in MB (chunked uploads; downloads are streamed). Keep <= 100.
     "DRIVE_MAX_FILE_MB": "50",
     // Built-in note backups into /筆記備份/ in the drive: how many snapshots to keep.
